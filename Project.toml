@@ -1,0 +1,27 @@
+name = "PortEmbedCertificates"
+uuid = "d862f47a-58c4-4ef3-91c5-31ab6acb0d4e"
+authors = ["Torque El Dandachi"]
+version = "0.1.0"
+
+[deps]
+IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+
+[weakdeps]
+CircuitDynamics = "f4d8e93b-706e-4e50-a216-845ac83d7f13"
+
+[extensions]
+PortEmbedCertificatesCircuitDynamicsExt = "CircuitDynamics"
+
+[compat]
+CircuitDynamics = "0.1"
+IntervalArithmetic = "1"
+julia = "1.11"
+
+[extras]
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Random", "Test"]

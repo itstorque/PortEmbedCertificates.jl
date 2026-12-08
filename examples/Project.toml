@@ -1,0 +1,16 @@
+[deps]
+CircuitDynamics = "f4d8e93b-706e-4e50-a216-845ac83d7f13"
+IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+PortEmbedCertificates = "d862f47a-58c4-4ef3-91c5-31ab6acb0d4e"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
+[sources]
+CircuitDynamics = {url = "https://github.com/itstorque/CircuitDynamics.jl", rev = "ae4e2a753641d715d0dcd562d6e392ff8f0b0454"}
+PortEmbedCertificates = {path = ".."}
+
+[compat]
+CircuitDynamics = "0.1"
+IntervalArithmetic = "1"
+julia = "1.11"
