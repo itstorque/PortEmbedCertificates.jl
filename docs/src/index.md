@@ -38,6 +38,8 @@ the circuit is unstable.
 | Understand the error budget | [Methodology](methodology.md) |
 | Select evidence for a measured device | [Physical assumptions](assumptions.md) |
 | Connect a block to its source and loads | [CircuitDynamics integration](integration.md) |
+| Certify finite pulses or ramps | [Pulses and PWL sources](waveforms.md) |
+| Combine drives or observe several quantities | [Multiple drives and outputs](multiport.md) |
 | Check the theorems and their conditions | [Mathematical contract](mathematics.md) |
 | Find constructors and options | [API reference](api.md) |
 
@@ -54,12 +56,14 @@ conditional enclosure.
 
 | | Contract |
 |---|---|
-| Device | Proper real rational nominal multiport; constant positive real power-wave references |
+| Device | Proper real rational nominal multiport; constant positive real power-wave references, possibly unequal by port |
 | Circuit | Supported linear source/load embedding; zero initial state and history |
-| Excitation and output | Scalar constant-source step and scalar output |
+| Excitation and output | Scalar step or finite pulse/PWL schedule; simultaneous constant vector steps with componentwise outputs |
 | Delay | Restricted exact common-delay paths |
 | Coverage | Continuous time over the trusted prefix, including numerical and interpolation errors |
 
 Arbitrary nonlinear circuits, unknown histories and uncertain or general
-mixed delays are not covered. The [pulse studies](rlc-bandwidth-pulses.md)
-use a narrower example-local construction.
+mixed delays are not covered. Independent multi-source PWL schedules are not
+yet supported. The earlier [pulse studies](rlc-bandwidth-pulses.md) retain
+their narrower example-local construction; use the [waveform API](waveforms.md)
+for general scalar pulse certification.

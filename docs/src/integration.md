@@ -10,6 +10,13 @@ CircuitDynamics performs fitting and production transient simulation.
 PortEmbedCertificates constructs the verified embedding and encloses physical,
 numerical and continuous inter-sample error.
 
+For several simultaneous constant sources or vector observables, use the
+[multi-source interface](multiport.md). It runs one native circuit and returns
+componentwise balls with separate units and tolerances and one common prefix.
+For a finite scalar pulse train or PWL schedule, use the
+[waveform interface](waveforms.md); its source evidence records each affine
+piece and both sides of every jump.
+
 ## Simulate and certify a step
 
 Given a bounded scattering certificate `sc`:
@@ -50,9 +57,14 @@ These convenience parameters are exact stored scalars, not tolerance boxes.
 Set `output_port` explicitly when observing a port other than the last.
 
 `terminal_environment(model; ...)` returns the matching wave-domain matrices
-without running a simulation. The fitting/conversion convenience path uses
-equal real references; the core `RationalScattering` interface also supports
-unequal positive real references.
+without running a simulation. The fitting/conversion and generalized transient
+paths accept constant finite positive real references that may differ by port.
+`rational_scattering` copies the reference vector and preserves each port's wave
+normalization without renormalizing the realization. Power, pseudo and traveling
+waves coincide for these real references; complex references, unsupported wave
+definitions and nonzero proportional (`s·E`) terms are rejected. The legacy
+`circuitdynamics_step(...; z0=scalar)` method still requires both port references
+to equal that scalar; use `circuitdynamics_transient` for unequal references.
 
 ## Simulation without certification
 
@@ -76,8 +88,10 @@ follow the native solver's **left-limit** convention; source metadata may be
 evaluated on the right. The certificate uses the actual output samples and
 encloses their discrepancy.
 
-The simulation interface accepts callable sources, but the exported step
-certificates do not certify arbitrary pulse waveforms. The earlier
+The simulation interface accepts callable sources, but an arbitrary callable
+is not certifiable source evidence. Use `ScalarWaveform` and
+`certify_circuitdynamics_waveform` for finite pulse/PWL certification, including
+separate left/right jump balls. The earlier
 `circuitdynamics_step` convenience method remains available for a resistively
 terminated two-port and port-2 output.
 
@@ -139,6 +153,7 @@ Use the [wave equations](methodology.md#4-the-actual-circuit-matters) and
 the same physical connection as the CircuitDynamics simulation. Interval
 coefficients may represent tolerances when the required witnesses cover them.
 
-Only the nondelayed convenience certificate accepts `bound_method`.
-Neither convenience certificate forwards the rational `output_limit` guard;
-use `certify_step` directly for that requirement.
+The scalar step adapter accepts `bound_method` only without delay.
+The two scalar step adapters do not forward the rational `output_limit` guard;
+use `certify_step` directly for that requirement. The waveform and vector-step
+adapters expose their own output-domain guards, as described in their guides.

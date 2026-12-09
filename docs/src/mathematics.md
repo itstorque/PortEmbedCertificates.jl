@@ -14,8 +14,12 @@ the implementation often uses a directed-rounded Frobenius upper bound for
 a spectral norm. `L²` measures time-integrated squared amplitude; `L∞`
 measures peak amplitude. Analytic frequencies `omega` are in rad/s, while
 stored measurement frequencies are in Hz. All time inputs and centers below
-refer to their stored Float64 values. The supported source is a scalar
+refer to their stored Float64 values. The base theorem below uses a scalar
 constant step with zero dynamic initial state and zero prehistory.
+The [finite pulse/PWL extension](waveforms.md#Finite-energy-feedback-argument)
+replaces the step-specific forcing bounds; the [vector-step extension](multiport.md)
+combines constant drives before applying the shared residual and certifies
+each output component. Both retain zero initial state and prehistory.
 
 The proof is implemented in [`scattering.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/scattering.jl),
 [`embedding.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/embedding.jl),
@@ -31,6 +35,12 @@ For `m` ports, fix a proper real rational nominal scattering matrix
 ``S_0(s)=C_0(sI-A_0)^{-1}B_0+D_0`` and a correctly reduced linear LE environment.
 All stored nominal coefficients and circuit parameters are exact proof inputs
 unless explicitly enclosed by intervals.
+
+Model-derived embeddings retain a fingerprint of the nominal realization and
+ordered port references. Construction, queries and replay reject mismatched
+nominals or modified embedding matrices. A manually reduced `Embedding` must
+declare `nominal=model`; this association does not verify its physical circuit
+reduction. An unbound embedding cannot issue a trusted certificate.
 
 Assume the unknown physical scattering operator is causal and real-conjugate,
 has zero prehistory, and obeys the recorded analyticity, measurement,

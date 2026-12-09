@@ -18,6 +18,50 @@ function write_numeric(io,x::AbstractArray)
     end
 end
 
+function nominal_digest(model::RationalScattering)
+    io = IOBuffer()
+    write(io,"PortEmbedCertificates nominal realization v1")
+    for array in (model.A,model.B,model.C,model.D,model.z0)
+        write_numeric(io,array)
+    end
+    bytes2hex(sha256(take!(io)))
+end
+
+function _embedding_digest(matrices,nominal_snapshot)
+    io = IOBuffer()
+    write(io,"PortEmbedCertificates bound embedding v1")
+    for matrix in matrices
+        write_numeric(io,matrix)
+    end
+    write(io,nominal_snapshot !== nothing)
+    if nominal_snapshot !== nothing
+        write(io,Int64(ncodeunits(nominal_snapshot)),nominal_snapshot)
+    end
+    bytes2hex(sha256(take!(io)))
+end
+
+function _embedding_digest(embedding::Embedding)
+    matrices = (getfield(embedding,name) for name in
+        (:A,:Bu,:Bw,:Ca,:Dau,:Daw,:Ly,:Jy,:Ky))
+    _embedding_digest(matrices,embedding.nominal_snapshot)
+end
+
+function _embedding_identity_matches(embedding::Embedding,certificate::ScatteringCertificate)
+    embedding.nominal_snapshot !== nothing &&
+        embedding.nominal_snapshot == nominal_digest(certificate.model) &&
+        embedding.snapshot == _embedding_digest(embedding)
+end
+
+function _require_embedding_identity(embedding::Embedding,certificate::ScatteringCertificate)
+    embedding.nominal_snapshot === nothing &&
+        throw(VerificationError("embedding has no nominal binding; use embed_environment or supply nominal"))
+    embedding.snapshot == _embedding_digest(embedding) ||
+        throw(VerificationError("embedding matrices changed after construction"))
+    embedding.nominal_snapshot == nominal_digest(certificate.model) ||
+        throw(VerificationError("embedding and scattering certificate use different nominal models or references"))
+    nothing
+end
+
 function _write_scattering_identity(io,certificate)
     model, data, assumptions = certificate.model, certificate.data, certificate.assumptions
     for array in (model.A,model.B,model.C,model.D,model.z0,data.frequency_hz,
@@ -75,6 +119,9 @@ function trace_digest(embedding,certificate,times,centers,radii,segments,
     for matrix in (embedding.A,embedding.Bu,embedding.Bw,embedding.Ca,
                    embedding.Dau,embedding.Daw,embedding.Ly,embedding.Jy,embedding.Ky)
         write_numeric(io,matrix)
+    end
+    for text in (something(embedding.nominal_snapshot,""),embedding.snapshot)
+        write(io,Int64(ncodeunits(text)),text)
     end
     _write_scattering_identity(io,certificate)
     for array in (times,centers,radii,segments)

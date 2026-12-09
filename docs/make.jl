@@ -45,6 +45,8 @@ makedocs(;
             "Engineering methodology" => "methodology.md",
             "Physical assumptions" => "assumptions.md",
             "CircuitDynamics integration" => "integration.md",
+            "Pulses and PWL sources" => "waveforms.md",
+            "Multiple drives and outputs" => "multiport.md",
         ],
         "Theory" => [
             "Mathematical contract" => "mathematics.md",

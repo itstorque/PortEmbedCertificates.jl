@@ -218,6 +218,7 @@ function uniform_step_bound(embedding::Embedding,certificate::ScatteringCertific
         throw(ArgumentError("source voltage must be finite"))
     voltage = Float64(source_voltage)
     isfinite(voltage) || throw(ArgumentError("source voltage overflows Float64"))
+    _require_embedding_identity(embedding,certificate)
     if certificate.status == :bounded
         _require_scattering_identity(certificate)
         certificate = certify_scattering(certificate.data,certificate.model,certificate.assumptions)
@@ -287,6 +288,7 @@ end
 
 function verify_certificate(bound::UniformStepBound)
     bound.status == :bounded && _uniform_digest(bound) == bound.snapshot || return false
+    _embedding_identity_matches(bound.embedding,bound.scattering) || return false
     certificate = certify_scattering(bound.scattering.data,bound.scattering.model,
                                      bound.scattering.assumptions)
     fresh = uniform_step_bound(bound.embedding,certificate;source_voltage=bound.source_voltage)

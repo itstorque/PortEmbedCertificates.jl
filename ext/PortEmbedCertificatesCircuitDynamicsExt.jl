@@ -26,19 +26,19 @@ function _scattering_reference(model::CircuitDynamics.RationalModel)
     p = size(model.D, 1)
     p > 0 && length(model.z0) == p ||
         throw(ArgumentError("one reference impedance is required per scattering port"))
-    reference = _positive_real(first(model.z0), "z0")
-    all(==(reference), model.z0) ||
-        throw(ArgumentError("all scattering ports must share the same real reference impedance"))
-    return reference
+    return [_positive_real(value, "z0[$port]")
+        for (port, value) in enumerate(model.z0)]
 end
 
 """
     rational_scattering(model::CircuitDynamics.RationalModel)
 
 Copy CircuitDynamics' proper S-model realization into `RationalScattering`.
-Port references must be equal, finite and positive. Power, pseudo and traveling
-waves coincide on these real references. CircuitDynamics frequencies are in Hz;
-the certificate package's `response` takes angular frequency in rad/s.
+Port references must be constant, finite, positive and real, and may differ by
+port. Power, pseudo and traveling waves coincide on these references; each
+port's reference is copied without renormalizing the scattering realization.
+CircuitDynamics frequencies are in Hz; the certificate package's `response`
+takes angular frequency in rad/s.
 """
 function rational_scattering(model::CircuitDynamics.RationalModel)
     reference = _scattering_reference(model)
@@ -72,8 +72,8 @@ function sample_rlc_scattering(frequencies; R=5.0, L=1e-6, C=1e-9, z0=50.0)
 end
 
 function _step_block(model::CircuitDynamics.RationalModel, reference)
-    _scattering_reference(model) == reference ||
-        throw(ArgumentError("z0 must match the rational model's reference impedance"))
+    all(==(reference), _scattering_reference(model)) ||
+        throw(ArgumentError("circuitdynamics_step requires every port reference to match scalar z0"))
     size(model.D) == (2, 2) ||
         throw(ArgumentError("circuitdynamics_step requires exactly two ports"))
     return CircuitDynamics.LinearStateSpaceBlock(model; name="certified_s")
@@ -81,7 +81,7 @@ end
 
 function _step_block(model::RationalScattering, reference)
     all(==(reference), model.z0) ||
-        throw(ArgumentError("z0 must match the rational model's reference impedance"))
+        throw(ArgumentError("circuitdynamics_step requires every port reference to match scalar z0"))
     size(model.D) == (2, 2) ||
         throw(ArgumentError("circuitdynamics_step requires exactly two ports"))
     n = size(model.A, 1)
@@ -103,6 +103,8 @@ initialized consistently with the applied step, not at DC equilibrium.
 `times` must start at zero and increase strictly (seconds). Return
 `(; times, values, result)`, where `values` is the port-2 voltage in volts and
 `result` is the actual CircuitDynamics transient result.
+This legacy method requires both port references to equal scalar `z0`; use
+`circuitdynamics_transient` for unequal positive real port references.
 """
 function circuitdynamics_step(model::Union{CircuitDynamics.RationalModel,RationalScattering},
         times; source_voltage=0.2, source_resistance=50.0,
@@ -296,5 +298,8 @@ function certify_circuitdynamics_step(data::PortEmbedCertificates.ExactDelayData
         simulation.environment...)
     (;simulation,certificate=trace)
 end
+
+include("multiport.jl")
+include("waveforms.jl")
 
 end

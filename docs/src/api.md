@@ -26,6 +26,11 @@ Order = [:type, :function]
 `reason` and `valid_until` before querying a trace. Use `verify_certificate`
 rather than interpreting mutable proof internals yourself.
 
+`CertifiedWaveformTrace` adds separate left/right balls at waveform corners.
+`MultiCertifiedTrace` returns componentwise `VectorOutputBall` boxes with a
+common prefix and per-output units and tolerances; it does not imply
+statistical independence or a mixed-unit vector norm.
+
 `VerificationError` reports a failed verified calculation.
 `UntrustedTimeError` reports a query outside a trace's trusted domain.
 Neither exception means that the physical circuit is unstable.

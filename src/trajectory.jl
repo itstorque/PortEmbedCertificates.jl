@@ -16,6 +16,7 @@ function trace_upper(matrix)
 end
 
 function _step_witness(embedding,certificate)
+    _require_embedding_identity(embedding,certificate)
     size(embedding.Daw,1)==size(certificate.model.D,1) ||
         throw(DimensionMismatch("embedding uncertainty ports differ from scattering model"))
     algebraic = interval(norm_upper(embedding.Daw))*interval(certificate.eta)
@@ -64,6 +65,7 @@ function certify_step(embedding::Embedding, certificate::ScatteringCertificate, 
             throw(ArgumentError("simulator centers must be finite and match the time grid"))
     end
     tol = Float64(tolerance)
+    _require_embedding_identity(embedding,certificate)
     if certificate.status == :bounded
         _require_scattering_identity(certificate)
         certificate = certify_scattering(certificate.data,certificate.model,certificate.assumptions)
@@ -181,6 +183,8 @@ function output_ball(trace::CertifiedTrace,t::Real)
         throw(UntrustedTimeError("no trusted output at t=$t: $(trace.reason)"))
     trace_digest(trace)==trace.snapshot ||
         throw(UntrustedTimeError("certificate inputs or output enclosures were modified"))
+    _embedding_identity_matches(trace.embedding,trace.scattering) ||
+        throw(UntrustedTimeError("embedding nominal binding or matrices no longer match the certificate"))
     j = clamp(searchsortedlast(trace.times,Float64(t)),1,length(trace.times)-1)
     j = min(j,searchsortedlast(trace.times,trace.valid_until)-1)
     alpha = (interval(Float64(t))-interval(trace.times[j]))/
@@ -211,6 +215,7 @@ serialization format.
 function verify_certificate(trace::CertifiedTrace)
     trace.status in (:trusted,:partial) || return false
     trace_digest(trace)==trace.snapshot || return false
+    _embedding_identity_matches(trace.embedding,trace.scattering) || return false
     certificate = certify_scattering(trace.scattering.data,trace.scattering.model,
                                      trace.scattering.assumptions)
     fresh = certify_step(trace.embedding,certificate,trace.times;

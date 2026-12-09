@@ -32,6 +32,8 @@ Embed any real linear LE environment with wave equations
 physical output `y=L_y*x_le+J_y*u+K_a*a+K_b*b`.
 The supplied environment must be a correct index-1 reduction; this interface
 does not silently regularize a higher-index circuit.
+The returned embedding is bound to the exact nominal realization and port
+references; certification refuses a different or subsequently modified model.
 """
 function embed_environment(model::RationalScattering;
                            A_le,B_b,B_u,C_a,D_b,D_u,L_y,J_y,K_a,K_b)
@@ -56,5 +58,5 @@ function embed_environment(model::RationalScattering;
     output_u = jy+ka*dau+kb*d0*dau
     output_w = ka*daw+kb*(eye+d0*daw)
     Embedding(coupled_a,coupled_bu,coupled_bw,ca,dau,daw,
-              output_state,output_u,output_w)
+              output_state,output_u,output_w;nominal=model)
 end

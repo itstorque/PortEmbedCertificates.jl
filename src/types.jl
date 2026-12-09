@@ -166,7 +166,16 @@ function ScatteringCertificate(status,reason,gamma2,gamma21,eta,envelope,assumpt
         assumptions,data,model,scattering_digest(certificate))
 end
 
-"""A real linear nominal/uncertainty interconnection, with scalar physical output."""
+"""
+    Embedding(A, Bu, Bw, Ca, Dau, Daw, Ly, Jy, Ky; nominal=nothing)
+
+A real linear nominal/uncertainty interconnection with scalar physical output.
+`embed_environment` binds its reduction to the nominal scattering realization
+automatically. A caller-derived reduction must explicitly supply `nominal`;
+this records its association, not a proof of the physical reduction.
+Unbound embeddings cannot be used to issue certificates. Stored matrices and
+the nominal association are identity-guarded against subsequent mutation.
+"""
 struct Embedding
     A::Matrix{Interval{Float64}}
     Bu::Matrix{Interval{Float64}}
@@ -177,7 +186,9 @@ struct Embedding
     Ly::Matrix{Interval{Float64}}
     Jy::Matrix{Interval{Float64}}
     Ky::Matrix{Interval{Float64}}
-    function Embedding(A, Bu, Bw, Ca, Dau, Daw, Ly, Jy, Ky)
+    nominal_snapshot::Union{Nothing,String}
+    snapshot::String
+    function Embedding(A, Bu, Bw, Ca, Dau, Daw, Ly, Jy, Ky; nominal=nothing)
         matrices = map(ivmatrix, (A, Bu, Bw, Ca, Dau, Daw, Ly, Jy, Ky))
         a, bu, bw, ca, dau, daw, ly, jy, ky = matrices
         n, m = size(bw)
@@ -185,7 +196,12 @@ struct Embedding
             size(dau) == (m,1) && size(daw) == (m,m) &&
             size(ly) == (1,n) && size(jy) == (1,1) && size(ky) == (1,m) ||
             throw(DimensionMismatch("invalid embedding matrix shapes"))
-        new(matrices...)
+        nominal isa Union{Nothing,RationalScattering} ||
+            throw(ArgumentError("nominal must be a RationalScattering model"))
+        nominal === nothing || size(nominal.D,1) == m ||
+            throw(DimensionMismatch("embedding uncertainty ports differ from nominal model"))
+        binding = nominal === nothing ? nothing : nominal_digest(nominal)
+        new(matrices...,binding,_embedding_digest(matrices,binding))
     end
 end
 

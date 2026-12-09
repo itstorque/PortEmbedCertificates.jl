@@ -25,8 +25,9 @@ independently justified physical-class evidence, such as passivity, DC
 coverage, minimum damping and high-frequency residual roll-off. Directed-rounded
 interval calculations bound complete-frequency residuals, their effect in the
 coupled source/load circuit, nominal solver discrepancies and behavior between
-time samples. The result is a **deterministic scalar output ball** and the
-longest time prefix meeting the requested voltage tolerance—or an explicit
+time samples. The result is a **deterministic output ball** (or a componentwise
+vector box) and the longest time prefix meeting the requested output
+tolerance—or an explicit
 refusal when the evidence or proof is insufficient.
 
 ```text
@@ -59,6 +60,8 @@ CircuitDynamics nominal samples      → scalar center f(t) and radius g_err(t)
 | [Methodology](docs/src/methodology.md) | From VNA data to voltage balls, with the circuit interpretation before the mathematics. |
 | [Physical assumptions](docs/src/assumptions.md) | Evidence checklist, device-by-device table and family/direct-prior recipes. |
 | [CircuitDynamics integration](docs/src/integration.md) | Source/load topology, native simulation and certification options. |
+| [Pulses and PWL sources](docs/src/waveforms.md) | Finite scalar schedules, jump sides and continuous-time error bounds. |
+| [Multiple drives and outputs](docs/src/multiport.md) | Simultaneous constant sources and componentwise vector observables. |
 | [Mathematical contract](docs/src/mathematics.md) | Norms, normalization, sufficient conditions and source-linked proof details. |
 | [Delayed feedback](docs/src/delayed-feedback.md) | Exact common-delay scope, finite echoes and uncertainty norm triples. |
 | [RLC experiments](docs/src/experiments.md) | End-to-end CircuitDynamics workflow and informative failures. |
@@ -133,6 +136,9 @@ native T-line arms for the supported common delay. See
 source and solver-option contracts. General environments also have an explicit
 [wave-domain interface](docs/src/methodology.md#4-the-actual-circuit-matters);
 matrix acceptance does not verify a circuit's physical reduction.
+Embeddings retain their nominal model identity and ordered port references.
+Mismatched, stale or modified reductions refuse certification and replay;
+caller-derived reductions must explicitly declare their nominal model.
 
 ## Supported contracts
 
@@ -140,13 +146,15 @@ matrix acceptance does not verify a circuit's physical reduction.
 |---|---|
 | Rational `certify_step` | Proper real rational nominal multiport; correctly reduced linear environment; one scalar constant source step and scalar output; zero dynamic state/history. Strict stability, small-gain and feedthrough-loop witnesses are sufficient conditions. |
 | Uniform step option | Same rational embedding, with additional independently justified shifted residual energy. Bounds physical model error for all `t ≥ 0`; a numerical trace still has a finite trusted grid. |
+| `certify_waveform` | Finite scalar pulse/PWL schedules, reflective/reactive rational environments and scalar output. Separate one-sided jump balls; finite-energy feedback and inter-sample enclosures. [Guide](docs/src/waveforms.md). |
+| `certify_multi_step` | Simultaneous constant vector drives and linear vector observables in a rational environment. Componentwise units, tolerances and output balls share one trusted prefix and one matrix residual. [Guide](docs/src/multiport.md). |
 | `certify_matched_delay_step` | One exact common delay and a matched resistive two-port. Jump-aware shift of a core certificate. |
 | `certify_delayed_feedback_step` | One exact **positive common output delay**, rational multiport nominal core and rational environment with verified stable factor witnesses. Finite-horizon echoes; no feedback contraction or all-time delayed-loop stability claim. |
-| Example-local pulses | Prescribed incident waves and matched terminations only; not a general exported pulse-certification API. |
 
-Core data/model coordinates use constant positive **real power-wave**
-references, possibly unequal by port. Convenience CircuitDynamics
-fitting/conversion in the example above requires equal real references.
+Core data/model coordinates and CircuitDynamics fitting conversion use constant
+positive **real power-wave** references, possibly unequal by port. Conversion
+preserves each reference without renormalizing the fit. The legacy scalar-`z0`
+`circuitdynamics_step` helper still requires equal references.
 Measurements use **Hz**; analytic `response`, `sigma` and tail frequencies use
 **rad/s** (damping rates are inverse seconds). See
 [units and references](docs/src/methodology.md#units-and-power-waves).
@@ -154,7 +162,9 @@ Measurements use **Hz**; analytic `response`, `sigma` and tail frequencies use
 Not supported: arbitrary or uncertain delays, nonlinear/time-varying
 embeddings, unknown initial histories, higher-index circuit regularization,
 automatic passivity inference, full Pick feasibility, or certification from
-datasheet compression figures alone.
+datasheet compression figures alone. Scalar waveform certification and
+constant vector-step certification are separate paths; independently timed
+multi-source PWL schedules are not yet covered.
 
 ## Interpret results, not just plots
 

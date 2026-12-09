@@ -16,6 +16,11 @@ export RationalScattering, ScatteringData, ResidualTail, ScatteringAssumptions,
        DelayedFeedbackTrace, certify_delayed_feedback_step,
        rational_scattering, circuitdynamics_step, circuitdynamics_transient,
        certify_circuitdynamics_step, terminal_environment, sample_rlc_scattering,
+       MultiEmbedding, embed_multi_environment, multi_terminal_environment,
+       VectorOutputBall, MultiCertifiedTrace, certify_multi_step,
+       circuitdynamics_multi_step, certify_circuitdynamics_multi_step,
+       ScalarWaveform, source_value, CertifiedWaveformTrace, certify_waveform,
+       certify_circuitdynamics_waveform,
        rlc_model, rlc_family_assumptions, rational_family_assumptions
 
 struct VerificationError <: Exception
@@ -32,6 +37,9 @@ function rational_scattering end
 function circuitdynamics_step end
 function circuitdynamics_transient end
 function certify_circuitdynamics_step end
+function circuitdynamics_multi_step end
+function certify_circuitdynamics_multi_step end
+function certify_circuitdynamics_waveform end
 function sample_rlc_scattering end
 
 include("types.jl")
@@ -48,5 +56,7 @@ include("delays.jl")
 include("delay_feedback.jl")
 include("uniform_step.jl")
 include("delay_certificate.jl")
+include("multiport.jl")
+include("waveforms.jl")
 
 end
