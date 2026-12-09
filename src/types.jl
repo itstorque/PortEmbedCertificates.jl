@@ -83,9 +83,40 @@ struct ResidualTail
 end
 
 """
+    ShiftedResidualBound(sigma1, l2_frobenius; provenance)
+
+Additional physical evidence:
+`integral(norm(Delta(-sigma1 + im*omega)-D_delta, Frobenius)^2, omega=-Inf:Inf)
+ <= l2_frobenius^2`.
+Angular frequency is in rad/s. This excludes residual feedthrough and is not
+inferred from a finite imaginary-axis sweep. Require `0 < sigma1 < sigma`.
+"""
+struct ShiftedResidualBound
+    sigma1::Float64
+    l2_frobenius::Float64
+    provenance::String
+    function ShiftedResidualBound(sigma1, l2_frobenius; provenance)
+        all(x -> x isa Real && !(x isa Union{Bool,Interval}) && isfinite(x),
+            (sigma1,l2_frobenius)) ||
+            throw(ArgumentError("shift and residual norm must be finite real numbers"))
+        sigma1 > 0 && l2_frobenius >= 0 ||
+            throw(ArgumentError("shifted residual evidence needs sigma1>0 and norm>=0"))
+        shift = inf(IntervalArithmetic.interval(Float64,sigma1))
+        bound = sup(IntervalArithmetic.interval(Float64,l2_frobenius))
+        isfinite(shift) && shift > 0 && isfinite(bound) && bound >= 0 ||
+            throw(ArgumentError("shifted residual evidence needs sigma1>0 and norm>=0"))
+        provenance isa AbstractString && !isempty(strip(provenance)) ||
+            throw(ArgumentError("shifted residual provenance is required"))
+        new(shift,bound,String(provenance))
+    end
+end
+
+"""
 Physical assumptions defining the admissible unknown scattering operator.
 No samples can prove these assumptions. `provenance` is mandatory so a trust
 result never hides the source of its damping and out-of-band evidence.
+`passive=true` and `reciprocal=true` assert physical properties and enable
+necessary tube checks; passing those checks does not prove either property.
 """
 struct ScatteringAssumptions
     sigma::Float64
@@ -93,16 +124,25 @@ struct ScatteringAssumptions
     feedthrough_radius::Float64
     tail::Union{Nothing,ResidualTail}
     passive::Bool
+    reciprocal::Bool
+    shifted_residual::Union{Nothing,ShiftedResidualBound}
     provenance::String
     function ScatteringAssumptions(; sigma, shifted_bound, feedthrough_radius=0.0,
-                                  tail=nothing, passive=true, provenance)
+                                  tail=nothing, passive=true, reciprocal=false,
+                                  shifted_residual=nothing, provenance)
         sig, bound, eta = Float64.((sigma, shifted_bound, feedthrough_radius))
         isfinite(sig) && sig > 0 && isfinite(bound) && bound > 0 &&
             isfinite(eta) && eta >= 0 ||
             throw(ArgumentError("invalid damping, shifted norm, or feedthrough bound"))
         isempty(strip(provenance)) && throw(ArgumentError("physical-prior provenance is required"))
         tail isa Union{Nothing,ResidualTail} || throw(ArgumentError("invalid tail prior"))
-        new(sig, bound, eta, tail, passive, String(provenance))
+        passive isa Bool && reciprocal isa Bool ||
+            throw(ArgumentError("passive and reciprocal must be Boolean physical assertions"))
+        shifted_residual isa Union{Nothing,ShiftedResidualBound} ||
+            throw(ArgumentError("invalid shifted residual evidence"))
+        shifted_residual === nothing || shifted_residual.sigma1 < sig ||
+            throw(ArgumentError("shifted residual evidence requires sigma1 < sigma"))
+        new(sig, bound, eta, tail, passive, reciprocal, shifted_residual, String(provenance))
     end
 end
 
@@ -116,6 +156,14 @@ struct ScatteringCertificate
     assumptions::ScatteringAssumptions
     data::ScatteringData
     model::RationalScattering
+    snapshot::String
+end
+
+function ScatteringCertificate(status,reason,gamma2,gamma21,eta,envelope,assumptions,data,model)
+    certificate = ScatteringCertificate(status,reason,gamma2,gamma21,eta,envelope,
+        assumptions,data,model,"")
+    ScatteringCertificate(status,reason,gamma2,gamma21,eta,envelope,
+        assumptions,data,model,scattering_digest(certificate))
 end
 
 """A real linear nominal/uncertainty interconnection, with scalar physical output."""
@@ -148,6 +196,22 @@ struct OutputBall
 end
 
 """
+Verified all-time DC/transient model-error and nominal-state bounds. The
+`values` named tuple is available only when `status == :bounded`.
+This is not an infinite stored waveform or an accuracy claim about arbitrary
+numerical centers. Use it through `certify_step(...; bound_method=:uniform)`.
+"""
+struct UniformStepBound{T<:NamedTuple}
+    status::Symbol
+    reason::String
+    values::T
+    embedding::Embedding
+    scattering::ScatteringCertificate
+    source_voltage::Float64
+    snapshot::String
+end
+
+"""
 A piecewise-linear scalar center plus a certified error ball. `valid_until`
 is the longest proved prefix satisfying the requested absolute accuracy.
 Outside that prefix `output_ball` refuses to issue a trusted output.
@@ -170,4 +234,10 @@ struct CertifiedTrace
     source_voltage::Float64
     snapshot::String
     output_limit::Float64
+    bound_method::Symbol
 end
+
+CertifiedTrace(status,reason,times,centers,radii,segments,valid_until,tolerance,
+    scattering,embedding,beta,margin,numeric_radii,scope,source_voltage,snapshot,output_limit) =
+    CertifiedTrace(status,reason,times,centers,radii,segments,valid_until,tolerance,
+        scattering,embedding,beta,margin,numeric_radii,scope,source_voltage,snapshot,output_limit,:energy)

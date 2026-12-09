@@ -3,6 +3,7 @@
 
 _ivzero() = IntervalArithmetic.interval(0.0)
 _ivone() = IntervalArithmetic.interval(1.0)
+_iv_exact_zero(x::Interval) = inf(x) == 0 && sup(x) == 0
 
 function _finite_interval(x::IntervalArithmetic.Interval)
     lo, hi = IntervalArithmetic.inf(x), IntervalArithmetic.sup(x)
@@ -218,7 +219,7 @@ function verified_exp(A::AbstractMatrix, t; order::Integer = 20)
     IntervalArithmetic.inf(time) >= 0 ||
         throw(ArgumentError("time must be nonnegative"))
     n = size(X, 1)
-    (n == 0 || iszero(time)) && return _ividentity(n)
+    (n == 0 || _iv_exact_zero(time)) && return _ividentity(n)
     X = X .* time
     _proof_finite(X) || throw(VerificationError("exponential argument overflowed"))
     a = inf_norm_upper(X)
@@ -368,7 +369,7 @@ function gain_witness(A::AbstractMatrix, B::AbstractMatrix,
                       C::AbstractMatrix, D::AbstractMatrix)
     X, U, V, W = _state_space_intervals(A, B, C, D)
     n = size(X, 1)
-    if all(iszero, W) && (all(iszero, U) || all(iszero, V))
+    if all(_iv_exact_zero, W) && (all(_iv_exact_zero, U) || all(_iv_exact_zero, V))
         P = stability_witness(X)
         return P === nothing ? nothing : (; P, beta = 0.0)
     end
@@ -419,7 +420,7 @@ function gramian_witness(A::AbstractMatrix, B::AbstractMatrix)
     n = size(X, 1)
     size(B, 1) == n || throw(DimensionMismatch("B must have $n rows"))
     U = ivmatrix(B)
-    if all(iszero, U)
+    if all(_iv_exact_zero, U)
         stability_witness(X) === nothing && return nothing
         return fill(_ivzero(), n, n)
     end

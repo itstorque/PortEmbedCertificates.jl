@@ -1,0 +1,15 @@
+[deps]
+CircuitDynamics = "f4d8e93b-706e-4e50-a216-845ac83d7f13"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+PortEmbedCertificates = "d862f47a-58c4-4ef3-91c5-31ab6acb0d4e"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+CircuitDynamics = {url = "https://github.com/itstorque/CircuitDynamics.jl", rev = "ae4e2a753641d715d0dcd562d6e392ff8f0b0454"}
+PortEmbedCertificates = {path = ".."}
+
+[compat]
+CircuitDynamics = "0.1"
+Documenter = "1.20"
+PortEmbedCertificates = "0.1"
+julia = "1.11"

@@ -21,6 +21,27 @@ function scattering_failure(status, reason, data, model, assumptions)
         assumptions.feedthrough_radius, Float64[], assumptions, data, model)
 end
 
+function _complex_enclosure(matrix)
+    complex.(interval.(real.(matrix)), interval.(imag.(matrix)))
+end
+
+function _verified_gain_exceeds(matrix, candidate, threshold)
+    v = _complex_enclosure(reshape(candidate, :, 1))
+    result = matrix * v
+    input_energy = sum(_abs2_interval(x) for x in v)
+    output_energy = sum(_abs2_interval(x) for x in result)
+    inf(output_energy - threshold^2 * input_energy) > 0
+end
+
+function _verified_spectral_exceeds(matrix, candidate_matrix, threshold)
+    for col in axes(matrix, 2)
+        energy = sum(_abs2_interval(x) for x in matrix[:, col])
+        inf(energy - threshold^2) > 0 && return true
+    end
+    candidate = svd(candidate_matrix)
+    _verified_gain_exceeds(matrix, candidate.V[:, 1], threshold)
+end
+
 """
     certify_scattering(data, model, assumptions)
 
@@ -39,18 +60,30 @@ function certify_scattering(data::ScatteringData, model::RationalScattering,
             "complete frequency cover requires at least two samples including DC",
             data, model, assumptions)
     end
-    for j in 1:k, row in 1:m, col in 1:m
-        value = data.s[row,col,j]
-        mag = sqrt(interval(real(value))^2 + interval(imag(value))^2)
-        if assumptions.passive && inf(mag - interval(data.radius[j])) > 1
+    for j in 1:k
+        measured = data.s[:, :, j]
+        enclosure = _complex_enclosure(measured)
+        if assumptions.passive &&
+           _verified_spectral_exceeds(enclosure, measured, interval(1) + interval(data.radius[j]))
             return scattering_failure(:inconsistent,
-                "measurement $j, entry ($row,$col) excludes every passive scattering value",
+                "measurement $j spectral-norm tube excludes every passive scattering matrix",
                 data, model, assumptions)
         end
-        if j == 1 && inf(abs(interval(imag(value))) - interval(data.radius[1])) > 0
+        if assumptions.reciprocal &&
+           _verified_spectral_exceeds(enclosure - transpose(enclosure),
+               measured - transpose(measured), 2 * interval(data.radius[j]))
             return scattering_failure(:inconsistent,
-                "DC measurement tube excludes real scattering values",
+                "measurement $j tube excludes every reciprocal scattering matrix",
                 data, model, assumptions)
+        end
+        if j == 1
+            for value in measured
+                if inf(abs(interval(imag(value))) - interval(data.radius[1])) > 0
+                    return scattering_failure(:inconsistent,
+                        "DC measurement tube excludes real scattering values",
+                        data, model, assumptions)
+                end
+            end
         end
     end
     tail = assumptions.tail
@@ -82,6 +115,9 @@ function certify_scattering(data::ScatteringData, model::RationalScattering,
         delta = interval(max(sup(endpoints[j]),sup(endpoints[j+1]))) +
                 h^2 * residual_shift / (4 * interval(assumptions.sigma)^2)
         bound = sup(delta)
+        if assumptions.passive
+            bound = min(bound, sup(interval(1) + interval(witness.beta)))
+        end
         push!(envelope,bound)
         energy += h * (interval(bound) + interval(assumptions.feedthrough_radius))^2
     end

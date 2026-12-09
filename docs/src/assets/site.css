@@ -1,0 +1,43 @@
+:root {
+  --portembed-blue: #4063d8;
+}
+
+.docs-sidebar .docs-logo img {
+  max-height: 7rem;
+  width: auto;
+}
+
+.docs-sidebar .docs-package-name {
+  overflow-wrap: anywhere;
+}
+
+#documenter .docs-main h1 {
+  border-bottom: 3px solid var(--portembed-blue);
+  padding-bottom: 0.45rem;
+}
+
+#documenter .docs-main .docs-hero {
+  border-left: 4px solid var(--portembed-blue);
+  margin: 1.5rem 0;
+  padding: 0.25rem 1.25rem;
+}
+
+#documenter .docs-main img {
+  height: auto;
+}
+
+#documenter .docs-main .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.4rem 0;
+}
+
+#documenter .docs-main table {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  #documenter .docs-main h1 {
+    border-bottom-width: 1px;
+  }
+}

@@ -1,173 +1,178 @@
+<p align="center">
+  <img src="docs/src/assets/brand/portembed-logo-wordmark.svg" alt="PortEmbedCertificates" width="640">
+</p>
+
 # PortEmbedCertificates.jl
 
-An experimental **conditional waveform-certification layer** for
-[CircuitDynamics.jl](https://github.com/itstorque/CircuitDynamics.jl).
+**Certified time-domain error bounds for S-parameter circuit simulations—built
+as an add-on to
+[CircuitDynamics.jl](https://github.com/itstorque/CircuitDynamics.jl).**
 
-The output is a scalar simulated center plus a rigorously bounded error ball:
+Embedding measured S-parameters in a time-domain simulation leaves an accuracy
+question that a good fit alone cannot answer. A finite, noisy VNA sweep does
+not uniquely determine the causal, all-frequency device response between
+points, at DC or above the highest measured frequency. Fast step edges
+excite out-of-band behavior and hidden lightly damped modes. Reactive or
+mismatched terminations create reflected feedback that can amplify fit errors
+negligible in a matched 50 Ω measurement. Enforcing causality or passivity is
+valuable, and tight numerical tolerances help resolve the fitted model; none
+alone bounds its discrepancy from actual hardware.
+
+**CircuitDynamics owns fitting and production nominal transient simulation.**
+PortEmbedCertificates addresses the remaining hardware-accuracy question
+conditionally: it combines deterministic VNA error bounds with explicit,
+independently justified physical-class evidence, such as passivity, DC
+coverage, minimum damping and high-frequency residual roll-off. Directed-rounded
+interval calculations bound complete-frequency residuals, their effect in the
+coupled source/load circuit, nominal solver discrepancies and behavior between
+time samples. The result is a **deterministic scalar output ball** and the
+longest time prefix meeting the requested voltage tolerance—or an explicit
+refusal when the evidence or proof is insufficient.
 
 ```text
-y(t) in f(t) + [-g_err(t), g_err(t)]
+measured S + justified physical priors → complete-frequency residual bounds
+                                     → actual source/load embedding
+CircuitDynamics nominal samples      → scalar center f(t) and radius g_err(t)
+
+                              |y_physical(t) - f(t)| ≤ g_err(t)
 ```
 
-The package checks continuous-time segments, not just plotted samples. It
-returns the longest prefix meeting a requested absolute accuracy and refuses
-trusted-output queries outside it.
+- **Conditional and deterministic:** worst-case bounds cover every device
+  satisfying the recorded assumptions, not a three-sigma interval or Monte
+  Carlo spread. They cannot recover missing physics, rescue an inadequate fit
+  or prove that the full physical assumption class is nonempty.
+- **Conservative refusal:** failure means the requested accuracy was not
+  proved—not that the hardware is unstable or the nominal simulation wrong.
+- **Scope and architecture:** supported linear embeddings and exact-delay
+  cases only, not arbitrary/uncertain delays or nonlinear circuits. Centers
+  are piecewise linear through CircuitDynamics samples. Verified exponentials
+  are proof kernels, not a competing simulator; analytic physical circuits
+  are validation-only references.
 
-**Important:** finite noisy S-parameter measurements cannot prove unknown
-damping, out-of-band behavior, absence of hidden modes, or linearity. Trust is
-conditional on explicit physical priors and bounded measurement errors. The
-package does not silently estimate these assumptions from a fit.
+## Read in this order
 
-## Current scope
+[Documentation website](https://www.itstorque.com/PortEmbedCertificates.jl/dev/) ·
+[Local documentation build](docs/README.md)
 
-- Proper, real, stable rational multiport scattering models with constant
-  positive real references.
-- General linear wave-domain LE environments through `embed_environment`, or
-  explicit linear `Embedding` matrices with verified reconstruction.
-- A convenience adapter for a two-port with source/load resistors.
-- Zero dynamic initial state and zero RF prehistory; a constant source step.
-- Physical voltage outputs including instantaneous uncertainty feedthrough.
-- Directed-rounded interval residual bounds, strict Lyapunov/KYP checks,
-  validated matrix exponentials, and continuous interpolation-error bounds.
-- Optional CircuitDynamics measurement, vector fitting, and actual compiled
-  S-block transient simulation. It does not replace CircuitDynamics' solver.
+| Guide | Purpose |
+|---|---|
+| [Methodology](docs/src/methodology.md) | From VNA data to voltage balls, with the circuit interpretation before the mathematics. |
+| [Physical assumptions](docs/src/assumptions.md) | Evidence checklist, device-by-device table and family/direct-prior recipes. |
+| [CircuitDynamics integration](docs/src/integration.md) | Source/load topology, native simulation and certification options. |
+| [Mathematical contract](docs/src/mathematics.md) | Norms, normalization, sufficient conditions and source-linked proof details. |
+| [Delayed feedback](docs/src/delayed-feedback.md) | Exact common-delay scope, finite echoes and uncertainty norm triples. |
+| [RLC experiments](docs/src/experiments.md) | End-to-end CircuitDynamics workflow and informative failures. |
+| [Uniform steps](docs/src/uniform-step.md) | Why a persistent step need not cause an ever-growing model-error bound. |
+| [Circulator](docs/src/circulator.md) | Nonreciprocal three-port with delayed, reflective/reactive loading. |
+| [Fit diagnostics](docs/src/rlc-fit.md) · [Bandwidth](docs/src/rlc-bandwidth-pulses.md) · [Spacing](docs/src/rlc-spacing-pulses.md) | Separate fit/numerical errors and study acquisition choices. |
 
-This is **not** a general validated nonlinear DAE solver, a full
-Nevanlinna-Pick feasibility solver, an unconditional physical-stability test, or
-a datasheet compression-certification tool. A supplied LE reduction must be a
-correct linear index-1 model; higher-index circuits are not regularized.
+## Install and reproduce
 
-## Install
-
-Julia 1.11 or newer; tested with Julia 1.11.1 and IntervalArithmetic 1.0.14.
-This package and CircuitDynamics are currently unregistered.
+Development release; Julia 1.11 or newer. Both packages are currently
+unregistered. For an existing checkout of this development branch:
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/itstorque/PortEmbedCertificates.jl")
 Pkg.add(url="https://github.com/itstorque/CircuitDynamics.jl")
+Pkg.develop(path="/absolute/path/to/PortEmbedCertificates.jl")
 ```
 
-For the reproducible experiments, clone this repository and run:
+For the examples, clone this repository and use its dedicated environment:
 
 ```sh
 julia --project=examples -e 'using Pkg; Pkg.instantiate()'
 julia --project=examples examples/run_experiments.jl
 ```
 
-The examples pin a tested public CircuitDynamics commit. The core package
-depends only on IntervalArithmetic, LinearAlgebra and SHA; CircuitDynamics is
-a weak dependency and activates the extension when loaded.
+The example environment pins its CircuitDynamics revision. Loading
+CircuitDynamics activates the optional simulation adapter; the core
+certificate calculations do not require it.
 
-## Example
+## A measured two-port in its actual circuit
+
+This synthetic example obtains measurements from a CircuitDynamics RLC
+netlist. On hardware, substitute calibrated measurements and independently
+justified uncertainty/evidence; do not infer the component box from fit quality.
 
 ```julia
 using CircuitDynamics, PortEmbedCertificates
 
-frequencies = range(0.0, 40e9; length=2001)  # Hz, including DC
-network = sample_rlc_scattering(frequencies; R=5.0, L=2e-9, C=0.5e-12)
-fit = vector_fit(network; poles=2, passivity=false)
+frequency_hz = range(0.0, 40e9; length=2001)
+network = sample_rlc_scattering(frequency_hz; R=5.0, L=2e-9, C=0.5e-12)
+fit = vector_fit(network; parameter=:s, poles=2, passivity=false)
 model = rational_scattering(fit)
-data = ScatteringData(frequencies, network.s; radius=2e-4, z0=50.0)
+data = ScatteringData(frequency_hz, network.s; radius=2e-4, z0=50.0)
 
-# Independently known component tolerances, not inferred from the noisy samples.
-assumptions = rlc_family_assumptions(model;
-    R=(4.98,5.02), L=(1.998e-9,2.002e-9), C=(0.4995e-12,0.5005e-12),
-    sigma=1e10, provenance="positive RLC component box from component specifications")
+priors = rlc_family_assumptions(model;
+    R=(4.98, 5.02), L=(1.998e-9, 2.002e-9), C=(0.4995e-12, 0.5005e-12),
+    sigma=1e10, provenance="specified topology and independent component bounds")
+sc = certify_scattering(data, model, priors)
+sc.status == :bounded || error(sc.reason)
 
-certificate = certify_scattering(data, model, assumptions)
-embedding = resistive_embedding(model; source_resistance=50.0, load_resistance=50.0)
 times = range(0.0, 2e-9; length=501)
-nominal = circuitdynamics_step(model, times; source_voltage=0.2)
-trace = certify_step(embedding, certificate, times;
-    source_voltage=0.2, tolerance=0.025, centers=nominal.values)
+run = certify_circuitdynamics_step(sc, times;
+    resistances=[50.0, 50.0], capacitances=zeros(2),
+    source_port=1, output_port=2, source_voltage=0.2, tolerance=0.025)
+nominal = run.simulation             # actual CircuitDynamics result and samples
+trace = run.certificate              # physical + numerical + continuous errors
 
+nominal.backend == :CircuitDynamics
 trace.status in (:trusted, :partial) || error(trace.reason)
-trace.valid_until                    # seconds: proved accuracy horizon
-ball = output_ball(trace, trace.valid_until/2)
-ball.center                          # scalar f(t), volts
-ball.radius                          # nonnegative g_err(t), volts
-output_interval(trace, trace.valid_until/2)
-verify_certificate(trace)            # recomputes the interval proof
+ball = output_ball(trace, trace.valid_until / 2)
+ball.center                         # volts
+ball.radius                         # volts, nonnegative
+verify_certificate(trace)           # replays the mathematical checks
 ```
 
-`run_experiments.jl` adds bounded complex VNA noise, fits the measurements,
-compares compiled S-block TD with an independent RLC oracle, and demonstrates
-both trusted and rejected cases. See [experiment results](docs/experiments.md).
+The source is a Thevenin voltage step; the output is port-2 voltage. The
+adapter builds a real CircuitDynamics compiled S-block circuit, then passes
+its scalar samples to the proof in the matching verified terminal environment.
+It supports multiports and parallel R/C loads; the delayed overload inserts
+native T-line arms for the supported common delay. See
+[integration guide](docs/src/integration.md) for topology,
+source and solver-option contracts. General environments also have an explicit
+[wave-domain interface](docs/src/methodology.md#4-the-actual-circuit-matters);
+matrix acceptance does not verify a circuit's physical reduction.
 
-## Status and failure semantics
+## Supported contracts
 
-| Status | Meaning |
+| Path | Scope |
 |---|---|
-| `:trusted` | Every segment on the requested horizon meets the accuracy and optional validity-domain limits, conditional on the recorded assumptions. |
-| `:partial` | Only `[0, valid_until]` is certified to those requirements. |
-| `:inconclusive` | A sufficient proof, bandwidth/tail cover, or accuracy requirement failed. It does **not** prove the physical circuit unstable or the numerical curve wrong. |
-| `:inconsistent` | A verified necessary passivity/reality check contradicts a measurement tube. |
-| `:unsupported` | The supported proof contract does not cover the request, such as a missing DC sample. |
+| Rational `certify_step` | Proper real rational nominal multiport; correctly reduced linear environment; one scalar constant source step and scalar output; zero dynamic state/history. Strict stability, small-gain and feedthrough-loop witnesses are sufficient conditions. |
+| Uniform step option | Same rational embedding, with additional independently justified shifted residual energy. Bounds physical model error for all `t ≥ 0`; a numerical trace still has a finite trusted grid. |
+| `certify_matched_delay_step` | One exact common delay and a matched resistive two-port. Jump-aware shift of a core certificate. |
+| `certify_delayed_feedback_step` | One exact **positive common output delay**, rational multiport nominal core and rational environment with verified stable factor witnesses. Finite-horizon echoes; no feedback contraction or all-time delayed-loop stability claim. |
+| Example-local pulses | Prescribed incident waves and matched terminations only; not a general exported pulse-certification API. |
 
-Malformed input throws an explicit error. `output_ball`/`output_interval` throw
-`UntrustedTimeError` after the certified prefix or if certificate inputs/results
-have been modified. A failed certificate is never replaced with a nominal
-curve marked as trusted.
+Core data/model coordinates use constant positive **real power-wave**
+references, possibly unequal by port. Convenience CircuitDynamics
+fitting/conversion in the example above requires equal real references.
+Measurements use **Hz**; analytic `response`, `sigma` and tail frequencies use
+**rad/s** (damping rates are inverse seconds). See
+[units and references](docs/src/methodology.md#units-and-power-waves).
 
-`ScatteringCertificate.status == :bounded` means conditional operator bounds,
-**not** proved full physical-class nonemptiness. The initial release performs
-necessary measurement checks but does not solve the full Pick problem.
+Not supported: arbitrary or uncertain delays, nonlinear/time-varying
+embeddings, unknown initial histories, higher-index circuit regularization,
+automatic passivity inference, full Pick feasibility, or certification from
+datasheet compression figures alone.
 
-## Physical assumptions
+## Interpret results, not just plots
 
-`ScatteringAssumptions` records:
+| Result | Meaning |
+|---|---|
+| Scattering `:bounded` | Conditional complete-frequency residual bounds, not proof that the full physical assumption class is nonempty. |
+| Trace `:trusted` | Every requested continuous-time segment meets the budget. |
+| Trace `:partial` | Only `[0, valid_until]` meets it. |
+| `:inconclusive` | A sufficient witness, evidence coverage or accuracy requirement failed; not proof of instability or a wrong nominal curve. |
+| `:inconsistent` | A verified necessary measurement check contradicts an asserted physical property/reality condition. |
+| `:unsupported` | The request is outside the proof contract, for example missing DC coverage. |
 
-1. Real-conjugate symmetry, causality and bounded analyticity on
-   `Re(s) > -sigma`, with a supplied shifted norm bound.
-2. Deterministic spectral-norm measurement tubes. A noise standard deviation
-   alone is not such a bound.
-3. Optional passive scattering behavior on the imaginary axis.
-4. A feedthrough-error bound and a complete infinite residual tail.
-5. Mandatory provenance describing where the physical evidence came from.
+Malformed input, unverifiable algebraic elimination or resource exhaustion can
+throw explicit errors. `output_ball` and `output_interval` refuse queries
+outside the trusted prefix or after guarded proof data are changed. Passing
+sampled oracle comparisons cannot override a failed proof.
 
-Use `rational_family_assumptions` to derive shifted-gain and residual-tail
-priors from an interval state-space family. Nominal and family state dimensions
-may differ. `rlc_family_assumptions` specializes this to a positive
-series-RL/shunt-C component box. The assertion that the actual device belongs
-to the box remains explicit.
+![Delayed three-port validation example and conditional bands](docs/src/assets/circulator-benchmark.svg)
 
-Alternatively supply `ResidualTail` directly. A small tail must be independently
-justified; a decaying nominal fit does not establish it.
-
-An optional `output_limit` is a **supplied exact linear-validity domain**. The
-guard checks the entire output tube against that limit and can shorten the
-trusted prefix. A datasheet `P1dB` value is not an exact validity model.
-
-## General LE embedding
-
-The reusable environment interface is
-
-```text
-x_le' = A_le*x_le + B_b*b + B_u*u
-a     = C_a*x_le + D_b*b + D_u*u
-y     = L_y*x_le + J_y*u + K_a*a + K_b*b
-```
-
-`embed_environment` couples this to the nominal scattering realization,
-preserves residual-wave injection, verifies algebraic elimination, and
-reconstructs a scalar physical output. Multiple ports and dynamic LE states
-are supported by this matrix interface.
-
-The convenience CircuitDynamics adapter currently compiles one two-port block
-with resistive source/load terminations. Automatic residual-channel extraction
-from arbitrary CircuitDynamics model assemblies is future work.
-
-## Proof and limitations
-
-See [the mathematical contract](docs/mathematics.md) for the theorem,
-normalization, tail construction, and numerical-verification details.
-
-Conservative intervals can be much wider than the observed simulation error.
-Insufficient evidence must cause rejection, even when a particular nominal
-curve happens to look correct. False physical priors cannot in general be
-detected from finite-band data.
-
-Unit tests have been run locally and intentionally are not published in this
-initial repository snapshot. The reproducible experiment drivers and results
-are included.
+The [circulator guide](docs/src/circulator.md) explains the delayed target,
+its error budget and the separate zero-delay control.

@@ -1,7 +1,8 @@
-function trace_failure(status,reason,embedding,certificate,times,tolerance;centers=Float64[])
+function trace_failure(status,reason,embedding,certificate,times,tolerance;
+                       centers=Float64[],bound_method=:energy)
     CertifiedTrace(status,reason,times,centers,Float64[],Float64[],0.0,tolerance,
         certificate,embedding,Inf,Inf,Float64[],
-        "no trusted waveform enclosure was issued",0.0,"",Inf)
+        "no trusted waveform enclosure was issued",0.0,"",Inf,bound_method)
 end
 
 function quadratic_upper(row,gramian)
@@ -14,17 +15,42 @@ function trace_upper(matrix)
     sum(matrix[i,i] for i in axes(matrix,1);init=interval(0.0))
 end
 
+function _step_witness(embedding,certificate)
+    size(embedding.Daw,1)==size(certificate.model.D,1) ||
+        throw(DimensionMismatch("embedding uncertainty ports differ from scattering model"))
+    algebraic = interval(norm_upper(embedding.Daw))*interval(certificate.eta)
+    sup(algebraic)<1 || return (;success=false,
+        reason="instantaneous uncertainty loop is not verified invertible")
+    gain = gain_witness(embedding.A,embedding.Bw,embedding.Ca,embedding.Daw)
+    gain === nothing && return (;success=false,
+        reason="nominal sensitivity has no verified bounded-real witness")
+    margin = interval(gain.beta)*interval(certificate.gamma2)
+    sup(margin)<1 || return (;success=false,reason="small-gain sufficient test failed")
+    gw = gramian_witness(embedding.A,embedding.Bw)
+    gw === nothing && return (;success=false,
+        reason="Lyapunov Gramian supersolution could not be verified")
+    (;success=true,reason="",gain,gw,margin,algebraic)
+end
+
 """
     certify_step(embedding, certificate, times; source_voltage=0.2,
-                 tolerance=0.02, centers=nothing)
+                 tolerance=0.02, centers=nothing, bound_method=:auto)
 
 Certify a zero-history response to a constant voltage step. The scalar center
 is piecewise linear through supplied simulator values (or validated nominal
 midpoints). Each segment has a directed-rounded model + numerical + interpolation
 error ball. Only the longest prefix meeting `tolerance` is trusted.
+`:uniform` uses an all-time DC/transient bound and requires shifted residual
+L2 evidence. `:energy` preserves the finite-energy method. `:auto` selects
+uniform only when that additional evidence was explicitly supplied.
 """
 function certify_step(embedding::Embedding, certificate::ScatteringCertificate, times;
-                      source_voltage=0.2,tolerance=0.02,centers=nothing,output_limit=Inf)
+                      source_voltage=0.2,tolerance=0.02,centers=nothing,output_limit=Inf,
+                      bound_method=:auto)
+    bound_method in (:auto,:energy,:uniform) ||
+        throw(ArgumentError("bound_method must be :auto, :energy or :uniform"))
+    method = bound_method == :auto ?
+        (certificate.assumptions.shifted_residual === nothing ? :energy : :uniform) : bound_method
     t = Float64.(collect(times))
     length(t)>=2 && first(t)==0 && all(isfinite,t) && all(>(0),diff(t)) ||
         throw(ArgumentError("times must increase strictly from zero and include two points"))
@@ -38,26 +64,38 @@ function certify_step(embedding::Embedding, certificate::ScatteringCertificate, 
             throw(ArgumentError("simulator centers must be finite and match the time grid"))
     end
     tol = Float64(tolerance)
+    if certificate.status == :bounded
+        _require_scattering_identity(certificate)
+        certificate = certify_scattering(certificate.data,certificate.model,certificate.assumptions)
+    end
     certificate.status == :bounded || return trace_failure(certificate.status,
-        certificate.reason,embedding,certificate,t,tol)
-    size(embedding.Daw,1)==size(certificate.model.D,1) ||
-        throw(DimensionMismatch("embedding uncertainty ports differ from scattering model"))
+        certificate.reason,embedding,certificate,t,tol;bound_method=method)
+    if method == :uniform && certificate.assumptions.shifted_residual === nothing
+        return trace_failure(:inconclusive,
+            "uniform bounds require independently justified shifted residual L2 evidence",
+            embedding,certificate,t,tol;bound_method=method)
+    end
     a,bu,bw,ca,dau,daw,ly,jy,ky = (getfield(embedding,name) for name in
         (:A,:Bu,:Bw,:Ca,:Dau,:Daw,:Ly,:Jy,:Ky))
-    algebraic = interval(norm_upper(daw))*interval(certificate.eta)
-    sup(algebraic)<1 || return trace_failure(:inconclusive,
-        "instantaneous uncertainty loop is not verified invertible",embedding,certificate,t,tol)
-    gain = gain_witness(a,bw,ca,daw)
-    gain === nothing && return trace_failure(:inconclusive,
-        "nominal sensitivity has no verified bounded-real witness",embedding,certificate,t,tol)
-    margin = interval(gain.beta)*interval(certificate.gamma2)
-    sup(margin)<1 || return trace_failure(:inconclusive,
-        "small-gain sufficient test failed",embedding,certificate,t,tol)
-    gw,gu = gramian_witness(a,bw),gramian_witness(a,bu)
-    (gw===nothing || gu===nothing) && return trace_failure(:inconclusive,
-        "Lyapunov Gramian supersolution could not be verified",embedding,certificate,t,tol)
+    witness = _step_witness(embedding,certificate)
+    witness.success || return trace_failure(:inconclusive,witness.reason,
+        embedding,certificate,t,tol;bound_method=method)
+    gain,gw,margin,algebraic = witness.gain,witness.gw,witness.margin,witness.algebraic
     u = interval(Float64(source_voltage))
-    state_bound = sqrt(interval(0.0,max(0.0,sup(trace_upper(gu)))))*abs(u)*sqrt(interval(last(t)))
+    uniform = nothing
+    if method == :uniform
+        proof = _uniform_step_bound(embedding,certificate,Float64(source_voltage),witness)
+        proof.status == :bounded || return trace_failure(proof.status,proof.reason,
+            embedding,certificate,t,tol;bound_method=method)
+        uniform = proof.values
+        state_bound = interval(uniform.state_bound)
+    else
+        gu = gramian_witness(a,bu)
+        gu === nothing && return trace_failure(:inconclusive,
+            "Lyapunov Gramian supersolution could not be verified",
+            embedding,certificate,t,tol;bound_method=method)
+        state_bound = sqrt(interval(0.0,max(0.0,sup(trace_upper(gu)))))*abs(u)*sqrt(interval(last(t)))
+    end
     wave_lipschitz = interval(norm_upper(ca*a))*state_bound+
                      interval(norm_upper(ca*bu))*abs(u)
     output_second = interval(norm_upper(ly*a*a))*state_bound+
@@ -68,30 +106,40 @@ function certify_step(embedding::Embedding, certificate::ScatteringCertificate, 
     y_values = Vector{Interval{Float64}}(undef,length(t))
     wave_values = Vector{Float64}(undef,length(t))
     for j in eachindex(t)
-        state = (verified_exp(flow,t[j])*initial)[1:n]
-        y_values[j] = (ly*state)[1]+jy[1,1]*u
-        wave = ca*state+vec(dau)*u
-        wave_values[j] = norm_upper(reshape(wave,:,1))
+        if method == :uniform
+            y_values[j] = _uniform_nominal_output(embedding,uniform,t[j],Float64(source_voltage))
+        else
+            state = (verified_exp(flow,t[j])*initial)[1:n]
+            y_values[j] = (ly*state)[1]+jy[1,1]*u
+            wave = ca*state+vec(dau)*u
+            wave_values[j] = norm_upper(reshape(wave,:,1))
+        end
     end
     center_values = centers===nothing ? mid.(y_values) : Float64.(collect(centers))
     numerical = [sup(abs(y_values[j]-interval(center_values[j]))) for j in eachindex(t)]
     denominator = 1-margin
-    point_radii = copy(numerical)
+    point_radii = method == :uniform ?
+        [sup(interval(uniform.model_error)+interval(r)) for r in numerical] : copy(numerical)
     segment_radii = Float64[]
     energy = interval(0.0)
     output_dynamic = interval(quadratic_upper(ly,gw))
     wave_dynamic = sqrt(interval(0.0,max(0.0,sup(trace_upper(ca*gw*ca')))))
     for j in 1:length(t)-1
         h = interval(t[j+1])-interval(t[j])
-        anom_peak = interval(max(wave_values[j],wave_values[j+1]))+h*wave_lipschitz/2
-        energy += h*anom_peak^2
-        a_energy = sqrt(energy)/denominator
-        w_energy = interval(certificate.gamma2)*a_energy
-        a_peak = (anom_peak+wave_dynamic*w_energy+
-            interval(norm_upper(daw))*interval(certificate.gamma21)*a_energy)/(1-algebraic)
-        w_peak = interval(certificate.eta)*a_peak+interval(certificate.gamma21)*a_energy
-        model_error = output_dynamic*w_energy+interval(norm_upper(ky))*w_peak
-        interpolation_error = h^2*output_second/8
+        if method == :uniform
+            model_error = interval(uniform.model_error)
+        else
+            anom_peak = interval(max(wave_values[j],wave_values[j+1]))+h*wave_lipschitz/2
+            energy += h*anom_peak^2
+            a_energy = sqrt(energy)/denominator
+            w_energy = interval(certificate.gamma2)*a_energy
+            a_peak = (anom_peak+wave_dynamic*w_energy+
+                interval(norm_upper(daw))*interval(certificate.gamma21)*a_energy)/(1-algebraic)
+            w_peak = interval(certificate.eta)*a_peak+interval(certificate.gamma21)*a_energy
+            model_error = output_dynamic*w_energy+interval(norm_upper(ky))*w_peak
+        end
+        interpolation_error = method == :uniform ?
+            _uniform_chord_error(uniform,h,t[j]) : h^2*output_second/8
         radius = sup(model_error+interpolation_error+
                      interval(max(numerical[j],numerical[j+1])))
         isfinite(radius) || throw(VerificationError("trajectory enclosure overflowed"))
@@ -112,11 +160,13 @@ function certify_step(embedding::Embedding, certificate::ScatteringCertificate, 
         "no nonzero time interval meets the requested accuracy and output-domain guard"
     snapshot = trace_digest(embedding,certificate,t,center_values,point_radii,
         segment_radii,valid_until,tol,gain.beta,sup(margin),Float64(source_voltage),
-        Float64(output_limit))
+        Float64(output_limit),method)
     CertifiedTrace(status,reason,t,center_values,point_radii,segment_radii,
         valid_until,tol,certificate,embedding,gain.beta,sup(margin),numerical,
-        "conditional zero-history linear step response; scalar center is piecewise linear",
-        Float64(source_voltage),snapshot,Float64(output_limit))
+        method == :uniform ?
+            "conditional zero-history step; all-time DC/transient model bound; finite piecewise-linear center" :
+            "conditional zero-history linear step response; scalar center is piecewise linear",
+        Float64(source_voltage),snapshot,Float64(output_limit),method)
 end
 
 """
@@ -126,7 +176,7 @@ Return a scalar center and a rigorous nonnegative error radius on a trusted
 continuous-time segment. Refuse requests outside the proved accuracy horizon.
 """
 function output_ball(trace::CertifiedTrace,t::Real)
-    isfinite(t) || throw(ArgumentError("query time must be finite"))
+    t = _delay_exact_float(t,"query time")
     trace.status in (:trusted,:partial) && 0<=t<=trace.valid_until ||
         throw(UntrustedTimeError("no trusted output at t=$t: $(trace.reason)"))
     trace_digest(trace)==trace.snapshot ||
@@ -165,7 +215,7 @@ function verify_certificate(trace::CertifiedTrace)
                                      trace.scattering.assumptions)
     fresh = certify_step(trace.embedding,certificate,trace.times;
         source_voltage=trace.source_voltage,tolerance=trace.tolerance,centers=trace.centers,
-        output_limit=trace.output_limit)
+        output_limit=trace.output_limit,bound_method=trace.bound_method)
     fresh.status in (:trusted,:partial) && fresh.valid_until>=trace.valid_until &&
         all(trace.segment_radii .>= fresh.segment_radii)
 end

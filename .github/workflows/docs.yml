@@ -1,0 +1,90 @@
+name: Documentation
+
+on:
+  push:
+    branches: [dev, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.11'
+      - uses: julia-actions/cache@v3
+        with:
+          delete-old-caches: 'false'
+      - name: Instantiate documentation environment
+        run: julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+      - name: Build strict documentation and run doctests
+        run: julia --project=docs docs/make.jl
+      - name: Check generated links and project-site prefix
+        run: julia --project=docs docs/check_links.jl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: documentation
+          path: docs/build/
+          retention-days: 7
+
+  deploy:
+    name: Publish versioned site
+    needs: build
+    if: >-
+      github.repository == 'itstorque/PortEmbedCertificates.jl' &&
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: documenter-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.11'
+      - uses: julia-actions/cache@v3
+        with:
+          delete-old-caches: 'false'
+      - name: Instantiate documentation environment
+        run: julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+      - name: Build and deploy with Documenter
+        run: julia --project=docs docs/make.jl
+        env:
+          DOCS_DEPLOY: 'true'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Checkout the complete versioned site
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: .documenter-site
+          persist-credentials: false
+      - name: Package the complete site for Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .documenter-site
+      - name: Publish to GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@v4

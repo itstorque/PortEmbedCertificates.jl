@@ -2,3 +2,7 @@ Manifest.toml
 /test/
 examples/Manifest.toml
 results/
+docs/Manifest.toml
+docs/build/
+docs/src/assets/logo.svg
+.documenter-site/

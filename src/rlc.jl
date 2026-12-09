@@ -21,33 +21,43 @@ function rlc_interval_matrices(R,L,C,z0)
 end
 
 """
-    rlc_family_assumptions(model; R, L, C, sigma, provenance)
+    rlc_family_assumptions(model; R, L, C, sigma, provenance, uniform_sigma=nothing)
 
 Derive damping/shifted-gain and an infinite residual tail from an independently
 supplied component box. The true unknown RLC is assumed to lie in that box;
 no oracle waveform or realized noise is used to shrink it.
+Optional `uniform_sigma` derives the shifted residual energy evidence used by
+the uniform step proof, subject to the same checks as `rational_family_assumptions`.
 """
 function rlc_family_assumptions(model::RationalScattering;
-                                R, L, C, sigma, provenance)
+                                R, L, C, sigma, provenance, uniform_sigma=nothing)
     size(model.D) == (2,2) ||
         throw(ArgumentError("RLC family adapter needs a two-port nominal model"))
     model.z0[1] == model.z0[2] || throw(ArgumentError("RLC family requires equal references"))
     a,b,c,d = rlc_interval_matrices(R,L,C,model.z0[1])
-    rational_family_assumptions(model,a,b,c,d;sigma,passive=true,provenance)
+    rational_family_assumptions(model,a,b,c,d;
+        sigma,passive=true,reciprocal=true,provenance,uniform_sigma)
 end
 
 """
     rational_family_assumptions(model, A, B, C, D; sigma, provenance,
-                               passive=true, tail_order=20)
+                               passive=true, reciprocal=false, tail_order=20,
+                               uniform_sigma=nothing)
 
 Derive physical priors from an interval realization family. Family and fitted
 model may have different state dimensions. A verified common shifted KYP
 witness controls the physical family; Markov coefficient differences plus a
 Neumann remainder give a complete infinite residual tail. The assertion that
 the real device belongs to the supplied family remains an explicit assumption.
+`passive` and `reciprocal` are independent physical assertions, not properties
+inferred by the witness calculation.
+Optionally set `uniform_sigma` with `0 < uniform_sigma < sigma` to derive a
+strictly proper shifted residual energy bound using a verified common Gramian.
+Failure to verify that additional witness raises `VerificationError`.
 """
 function rational_family_assumptions(model::RationalScattering,A,B,C,D;
-                                     sigma,provenance,passive=true,tail_order=20)
+                                     sigma,provenance,passive=true,reciprocal=false,
+                                     tail_order=20,uniform_sigma=nothing)
     tail_order isa Integer && 1<=tail_order<=64 ||
         throw(ArgumentError("tail_order must be between 1 and 64"))
     a,b,c,d = map(ivmatrix,(A,B,C,D))
@@ -73,7 +83,9 @@ function rational_family_assumptions(model::RationalScattering,A,B,C,D;
                   interval(norm_upper(c0*nominal_power))*interval(norm_upper(b0)))/
                   interval(omega_ref)
     tail_constant = sup(2*at_edge)
+    shifted_residual = uniform_sigma === nothing ? nothing :
+        _family_shifted_evidence(model,a,b,c; sigma1=uniform_sigma,sigma,provenance)
     ScatteringAssumptions(;sigma,shifted_bound=witness.beta,
         tail=ResidualTail(tail_constant,1.0,omega_ref),
-        passive,feedthrough_radius=norm_upper(d-d0),provenance)
+        passive,reciprocal,shifted_residual,feedthrough_radius=norm_upper(d-d0),provenance)
 end
