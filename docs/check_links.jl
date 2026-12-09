@@ -9,7 +9,8 @@ const REPOSITORY_ROOT = dirname(@__DIR__)
 const EXPECTED_PAGES = Set(["index.html"; [
     "$page/index.html" for page in ("getting-started", "integration", "waveforms", "multiport", "methodology", "assumptions",
         "mathematics", "delayed-feedback", "uniform-step", "experiments", "rlc-fit",
-        "rlc-bandwidth-pulses", "rlc-spacing-pulses", "circulator", "api", "contributing")
+        "rlc-bandwidth-pulses", "rlc-spacing-pulses", "circulator",
+        "development-proposal", "api", "contributing")
 ]])
 
 function decode_entities(text)

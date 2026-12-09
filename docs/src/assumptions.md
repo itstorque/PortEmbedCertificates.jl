@@ -33,9 +33,10 @@ with all measurement tubes.
 - **Instantaneous and unmeasured dynamics:** `feedthrough_radius` bounds
   the physical-minus-nominal feedthrough, and the complete strictly proper
   residual tail starts no later than the measured-band endpoint.
-- **Low frequencies and initialization:** at least two samples including DC;
-  zero dynamic initial state/RF prehistory; the stated scalar constant step.
-  Example-local pulse proofs have their own narrower source contract.
+- **Low frequencies, sources and initialization:** at least two samples
+  including DC; zero dynamic initial state/RF prehistory; the declared
+  step, [scalar pulse/PWL schedule](waveforms.md), or
+  [simultaneous vector step](multiport.md), within its supported contract.
 - **Provenance:** record the source and operating scope of the evidence.
   Required text is an audit trail, not a substitute for a physical argument.
 
@@ -114,9 +115,11 @@ the file or the device name.
 ```julia
 using CircuitDynamics, PortEmbedCertificates
 
-z0 = real(measured_S_params.z0[1, 1])
-all(z -> z == z0, measured_S_params.z0) ||
-    error("This fitting/conversion example requires equal constant real references")
+z0 = real.(measured_S_params.z0[:, 1])
+all(z -> isreal(z) && isfinite(real(z)) && real(z) > 0, measured_S_params.z0) ||
+    error("References must be finite, positive and real")
+all(references -> references == z0, eachcol(measured_S_params.z0)) ||
+    error("Each port reference must be constant across frequency")
 data = ScatteringData(measured_S_params.frequency.hz, measured_S_params.s;
     radius=measurement_radius, z0=z0)
 fit = vector_fit(measured_S_params;

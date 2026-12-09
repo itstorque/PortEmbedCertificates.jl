@@ -67,6 +67,7 @@ CircuitDynamics nominal samples      → scalar center f(t) and radius g_err(t)
 | [RLC experiments](docs/src/experiments.md) | End-to-end CircuitDynamics workflow and informative failures. |
 | [Uniform steps](docs/src/uniform-step.md) | Why a persistent step need not cause an ever-growing model-error bound. |
 | [Circulator](docs/src/circulator.md) | Nonreciprocal three-port with delayed, reflective/reactive loading. |
+| [Capability map and development proposal](docs/src/development-proposal.md) | What can be simulated or certified, solver implications and prioritized next steps. |
 | [Fit diagnostics](docs/src/rlc-fit.md) · [Bandwidth](docs/src/rlc-bandwidth-pulses.md) · [Spacing](docs/src/rlc-spacing-pulses.md) | Separate fit/numerical errors and study acquisition choices. |
 
 ## Install and reproduce

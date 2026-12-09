@@ -60,6 +60,7 @@ makedocs(;
             "Frequency spacing" => "rlc-spacing-pulses.md",
             "Loaded circulator" => "circulator.md",
         ],
+        "Development proposal" => "development-proposal.md",
         "API reference" => "api.md",
         hide("contributing.md"),
     ],
