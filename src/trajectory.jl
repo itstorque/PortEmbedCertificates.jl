@@ -45,13 +45,13 @@ error ball. Only the longest prefix meeting `tolerance` is trusted.
 L2 evidence. `:energy` preserves the finite-energy method. `:auto` selects
 uniform only when that additional evidence was explicitly supplied.
 """
-function certify_step(embedding::Embedding, certificate::ScatteringCertificate, times;
+function certify_step(embedding::Embedding, certificate::AbstractScatteringCertificate, times;
                       source_voltage=0.2,tolerance=0.02,centers=nothing,output_limit=Inf,
                       bound_method=:auto)
     bound_method in (:auto,:energy,:uniform) ||
         throw(ArgumentError("bound_method must be :auto, :energy or :uniform"))
     method = bound_method == :auto ?
-        (certificate.assumptions.shifted_residual === nothing ? :energy : :uniform) : bound_method
+        (_shifted_residual(certificate) === nothing ? :energy : :uniform) : bound_method
     t = Float64.(collect(times))
     length(t)>=2 && first(t)==0 && all(isfinite,t) && all(>(0),diff(t)) ||
         throw(ArgumentError("times must increase strictly from zero and include two points"))
@@ -66,13 +66,10 @@ function certify_step(embedding::Embedding, certificate::ScatteringCertificate, 
     end
     tol = Float64(tolerance)
     _require_embedding_identity(embedding,certificate)
-    if certificate.status == :bounded
-        _require_scattering_identity(certificate)
-        certificate = certify_scattering(certificate.data,certificate.model,certificate.assumptions)
-    end
+    certificate = _replay_scattering(certificate)
     certificate.status == :bounded || return trace_failure(certificate.status,
         certificate.reason,embedding,certificate,t,tol;bound_method=method)
-    if method == :uniform && certificate.assumptions.shifted_residual === nothing
+    if method == :uniform && _shifted_residual(certificate) === nothing
         return trace_failure(:inconclusive,
             "uniform bounds require independently justified shifted residual L2 evidence",
             embedding,certificate,t,tol;bound_method=method)
@@ -181,7 +178,8 @@ function output_ball(trace::CertifiedTrace,t::Real)
     t = _delay_exact_float(t,"query time")
     trace.status in (:trusted,:partial) && 0<=t<=trace.valid_until ||
         throw(UntrustedTimeError("no trusted output at t=$t: $(trace.reason)"))
-    trace_digest(trace)==trace.snapshot ||
+    trace_digest(trace)==trace.snapshot &&
+        scattering_digest(trace.scattering)==trace.scattering.snapshot ||
         throw(UntrustedTimeError("certificate inputs or output enclosures were modified"))
     _embedding_identity_matches(trace.embedding,trace.scattering) ||
         throw(UntrustedTimeError("embedding nominal binding or matrices no longer match the certificate"))
@@ -216,8 +214,8 @@ function verify_certificate(trace::CertifiedTrace)
     trace.status in (:trusted,:partial) || return false
     trace_digest(trace)==trace.snapshot || return false
     _embedding_identity_matches(trace.embedding,trace.scattering) || return false
-    certificate = certify_scattering(trace.scattering.data,trace.scattering.model,
-                                     trace.scattering.assumptions)
+    verify_certificate(trace.scattering) || return false
+    certificate = _replay_scattering(trace.scattering)
     fresh = certify_step(trace.embedding,certificate,trace.times;
         source_voltage=trace.source_voltage,tolerance=trace.tolerance,centers=trace.centers,
         output_limit=trace.output_limit,bound_method=trace.bound_method)

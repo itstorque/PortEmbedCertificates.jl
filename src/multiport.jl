@@ -1,4 +1,19 @@
 """
+    AbstractMultiEmbedding
+
+Interface for model-bound multi-source, multi-output uncertainty embeddings.
+Implementations expose `B_u`, `L_y`, `source_labels`, `source_units`,
+`output_labels` and `output_units`, and dispatch `_require_multi_identity`,
+`_multi_embedding_digest` and `_multi_projection`.
+
+The projection combines the full source-amplitude vector before returning
+one model-bound scalar `Embedding`. A joint descriptor reduction may supply
+these coupled matrices directly; a separate wave-environment elimination is
+not part of this interface.
+"""
+abstract type AbstractMultiEmbedding end
+
+"""
     MultiEmbedding
 
 A model-bound rational wave environment with several independent source
@@ -7,7 +22,7 @@ coordinates and several physical output coordinates. Construct with
 snapshotted; modifying stored inputs invalidates certification and queries.
 This is deliberately distinct from the scalar `Embedding`.
 """
-struct MultiEmbedding
+struct MultiEmbedding <: AbstractMultiEmbedding
     model::RationalScattering
     model_snapshot::String
     A_le::Matrix{Interval{Float64}}
@@ -195,8 +210,8 @@ struct MultiCertifiedTrace
     radii::Matrix{Float64}
     segment_radii::Matrix{Float64}
     valid_until::Float64
-    scattering::ScatteringCertificate
-    embedding::MultiEmbedding
+    scattering::AbstractScatteringCertificate
+    embedding::AbstractMultiEmbedding
     components::Vector{CertifiedTrace}
     bound_method::Symbol
     snapshot::String
@@ -248,19 +263,22 @@ Amplitudes are in the declared source units; each tolerance and output limit
 is in its own output's units. Supplied `centers` must be a finite
 `noutputs×length(times)` matrix. All scalar proof inputs are copied.
 
-For each output, interval products `B_u*v`, `D_u*v`, `J_y[row,:]*v`
-combine the actual drives first. The existing scalar `embed_environment` and
-`certify_step` then certify the result against the same full matrix residual.
+For each output, `_multi_projection` combines the actual drives first and
+returns a model-bound scalar `Embedding`; `certify_step` then certifies the
+result against the same full matrix residual. `MultiEmbedding` projects its
+wave environment with `embed_environment`; other `AbstractMultiEmbedding`
+implementations may project already-coupled descriptor reductions directly.
 There is no superposition of independent error estimates. Boxes give
 simultaneous componentwise guarantees, not independence or correlations.
 The common prefix is the minimum component prefix; a failed component makes
 the vector inconclusive. `:uniform` requires the existing shifted evidence.
 Delays and independent scheduled/PWL drives are not supported by this API.
 """
-function certify_multi_step(e::MultiEmbedding, certificate::ScatteringCertificate, times;
+function certify_multi_step(e::AbstractMultiEmbedding, certificate::AbstractScatteringCertificate, times;
         source_amplitudes,tolerances,centers=nothing,
         output_limits=fill(Inf,size(e.L_y,1)),bound_method=:auto)
     _require_multi_identity(e,certificate)
+    certificate = _replay_scattering(certificate)
     p,q = size(e.B_u,2),size(e.L_y,1)
     v = _multi_values(source_amplitudes,p,"source_amplitudes")
     tol = _multi_values(tolerances,q,"tolerances";nonnegative=true)

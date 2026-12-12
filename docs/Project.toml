@@ -5,7 +5,7 @@ PortEmbedCertificates = "d862f47a-58c4-4ef3-91c5-31ab6acb0d4e"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
-CircuitDynamics = {url = "https://github.com/itstorque/CircuitDynamics.jl", rev = "ae4e2a753641d715d0dcd562d6e392ff8f0b0454"}
+CircuitDynamics = {url = "https://github.com/CircuitDynamics/CircuitDynamics.jl", rev = "ae4e2a753641d715d0dcd562d6e392ff8f0b0454"}
 PortEmbedCertificates = {path = ".."}
 
 [compat]

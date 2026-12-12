@@ -44,7 +44,7 @@ jobs:
     name: Publish versioned site
     needs: build
     if: >-
-      github.repository == 'itstorque/PortEmbedCertificates.jl' &&
+      github.repository == 'CircuitDynamics/PortEmbedCertificates.jl' &&
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest

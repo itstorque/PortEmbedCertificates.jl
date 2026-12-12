@@ -102,7 +102,7 @@ fabricated by superposition or by centering it on a proof result.
 Only rational zero-history circuits without T-line delays are supported.
 """
 function PortEmbedCertificates.certify_circuitdynamics_multi_step(
-        certificate::PortEmbedCertificates.ScatteringCertificate,times;
+        certificate::PortEmbedCertificates.AbstractScatteringCertificate,times;
         source_voltages,source_ports=collect(1:length(source_voltages)),
         output_ports=collect(1:length(certificate.model.z0)),
         resistances=certificate.model.z0,capacitances=zeros(length(certificate.model.z0)),

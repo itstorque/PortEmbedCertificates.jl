@@ -75,7 +75,7 @@ reference cannot replace that worst-case requirement.
 
 ## Breakdown of the linear operating domain
 
-The [nonlinear fixture](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/examples/nonlinear_rlc.jl)
+The [nonlinear fixture](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/examples/nonlinear_rlc.jl)
 uses a shunt capacitor with charge
 
 ```math
@@ -101,6 +101,7 @@ breakdown example, not a general nonlinear certification theorem.
 
 | Question | Example |
 |---|---|
+| Does a PWL raised cosine work through a larger, multi-resonant RLC circuit? | [Six-section pulse experiment](raised-cosine-rlc.md) |
 | Where does the fitted waveform error come from? | [Fit and numerical errors](rlc-fit.md) |
 | How much measurement bandwidth is needed? | [Bandwidth comparison](rlc-bandwidth-pulses.md) |
 | Does denser frequency sampling help? | [Frequency-spacing comparison](rlc-spacing-pulses.md) |

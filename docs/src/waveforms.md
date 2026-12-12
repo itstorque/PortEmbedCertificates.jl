@@ -6,12 +6,20 @@ nominal centers. PortEmbedCertificates independently validates the rational
 nominal trajectory, numerical discrepancy, interpolation error, and uncertain
 feedback closure.
 
-This API supports one causal scalar voltage source and one scalar physical
+This API supports one causal scalar source and one scalar physical
 output in a rational `Embedding`, including reflective and reactive
 environments. It does not certify exact delays, arbitrary callable sources,
 nonzero initial history, multiple drives/outputs, or an all-time bound for a
 nonconstant source. A failed sufficient witness is a refusal, not evidence of
 instability or an invitation to rely on sampled agreement.
+
+The terminal adapter below uses a Thevenin voltage source. The
+[linear-network adapter](linear-networks.md) also supports an independent
+current source; waveform amplitudes and source energy then use amperes and
+ampere-squared seconds rather than volts and volt-squared seconds.
+
+The [raised-cosine example](raised-cosine-rlc.md) compares a PWL pulse through
+a six-section physical RLC ladder and its fitted multi-block approximation.
 
 ## Replayable source evidence
 

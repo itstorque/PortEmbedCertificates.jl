@@ -8,7 +8,7 @@ julia --project=examples examples/rlc_spacing_pulses.jl
 
 ![Fixed-band RLC frequency-spacing comparison](assets/rlc-spacing-pulses.svg)
 
-The [driver](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/examples/rlc_spacing_pulses.jl) repeats the
+The [driver](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/examples/rlc_spacing_pulses.jl) repeats the
 [bandwidth comparison](rlc-bandwidth-pulses.md), but **every row now measures
 DC-40 GHz**. Only the frequency spacing changes:
 
@@ -45,7 +45,7 @@ matched 50 ohm source/load, and a 0.2 V drive.
 Black is the independent physical truth and dashed blue is the fitted
 response. All axes are shared down their columns, and **the full certified
 bands are shown without clipping to the source amplitude or tolerance**.
-The [shared implementation](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/examples/rlc_bandwidth_pulses.jl) reuses the
+The [shared implementation](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/examples/rlc_bandwidth_pulses.jl) reuses the
 same physical oracle, pulse theorem and renderer as the bandwidth comparison.
 
 ## Results

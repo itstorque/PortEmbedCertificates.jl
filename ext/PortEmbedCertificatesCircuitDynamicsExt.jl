@@ -266,7 +266,7 @@ one-way delay `delay_data.delay/2` and uses the finite-echo proof. Return
 `(; simulation, certificate)`; a successful solver is not a trusted certificate
 unless the returned certificate status and prefix permit the requested query.
 """
-function certify_circuitdynamics_step(certificate::PortEmbedCertificates.ScatteringCertificate,
+function certify_circuitdynamics_step(certificate::PortEmbedCertificates.AbstractScatteringCertificate,
         times;source_voltage=.2,resistances=certificate.model.z0,
         capacitances=zeros(length(certificate.model.z0)),source_port=1,
         output_port=length(certificate.model.z0),tolerance=.02,bound_method=:auto,
@@ -301,5 +301,21 @@ end
 
 include("multiport.jl")
 include("waveforms.jl")
+include("linear_stamps.jl")
+include("linear_network.jl")
+include("nonlinear_network.jl")
+if isdefined(CircuitDynamics,:constitutive_conductance_ir)
+    include("constitutive_ir.jl")
+end
+if isdefined(CircuitDynamics,:UncertainPWL)
+    include("source_families.jl")
+end
+if isdefined(CircuitDynamics,:constitutive_device_ir) &&
+        isdefined(CircuitDynamics,:CircuitModelFamily)
+    include("native_ir_network.jl")
+    if isdefined(CircuitDynamics,:UncertainPWL)
+        include("matched_drive.jl")
+    end
+end
 
 end

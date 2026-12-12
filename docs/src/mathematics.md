@@ -21,11 +21,11 @@ replaces the step-specific forcing bounds; the [vector-step extension](multiport
 combines constant drives before applying the shared residual and certifies
 each output component. Both retain zero initial state and prehistory.
 
-The proof is implemented in [`scattering.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/scattering.jl),
-[`embedding.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/embedding.jl),
-[`trajectory.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/trajectory.jl),
-[`uniform_step.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/uniform_step.jl) and
-[`verified.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/verified.jl). Delay and reference-coordinate
+The proof is implemented in [`scattering.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/scattering.jl),
+[`embedding.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/embedding.jl),
+[`trajectory.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/trajectory.jl),
+[`uniform_step.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/uniform_step.jl) and
+[`verified.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/verified.jl). Delay and reference-coordinate
 extensions are linked in their sections. Sufficient witness failure is
 inconclusive, not a converse instability theorem.
 
@@ -537,7 +537,7 @@ optimizer. Portable serialized proof bundles are future work.
 The scattering certificate has its own identity snapshot: constructors check
 it before reusing/replaying bounds, including when inputs are changed before
 a trace exists. `verify_certificate(::ScatteringCertificate)` checks identity
-and replays its complete-frequency proof. See [`identity.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/identity.jl).
+and replays its complete-frequency proof. See [`identity.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/identity.jl).
 
 ```@raw html
 <a id="7-exact-common-delay-a-restricted-additional-theorem"></a>
@@ -647,7 +647,7 @@ Instantaneous reflections, residual tails and delay support can also change.
 
 ## 9. Evidence pitfalls, not additional inference rules
 
-The advisory implementation is [`diagnostics.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/diagnostics.jl).
+The advisory implementation is [`diagnostics.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/diagnostics.jl).
 Its phase, noise and roll-off estimates do not enter a certificate as
 physical evidence. The following elementary counterexamples explain why.
 
@@ -684,8 +684,8 @@ the `(g,d,h)` norm-triple algebra, physical/nominal cascade-error recurrence
 and arrival-error proof. This avoids applying the rational small-gain theorem
 to a falsely rationalized propagation delay.
 
-[`certify_delayed_feedback_step`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/delay_certificate.jl) issues
-conditional physical balls; [`delayed_feedback_step`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/delay_feedback.jl)
+[`certify_delayed_feedback_step`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/delay_certificate.jl) issues
+conditional physical balls; [`delayed_feedback_step`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/delay_feedback.jl)
 is an ordinary floating-point reference and never does.
 Neither constitutes an all-time delayed-loop stability proof. Unequal or
 uncertain delays, nonlinear embeddings and unknown histories require

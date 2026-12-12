@@ -11,7 +11,7 @@ spacing, see [the frequency-spacing example](rlc-spacing-pulses.md).
 
 ![Nine-panel RLC bandwidth, step and pulse comparison](assets/rlc-bandwidth-pulses.svg)
 
-The [driver](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/examples/rlc_bandwidth_pulses.jl) uses the same physical
+The [driver](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/examples/rlc_bandwidth_pulses.jl) uses the same physical
 RLC: `R=5.004 ohm`, `L=2.001 nH`, `C=0.5002 pF`, with matched 50 ohm source/load
 and a 0.2 V drive.
 

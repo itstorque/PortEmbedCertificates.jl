@@ -146,7 +146,20 @@ struct ScatteringAssumptions
     end
 end
 
-struct ScatteringCertificate
+"""
+Common evidence interface for a measured scattering block or an exact direct
+sum of measured blocks. Consumers replay evidence before using its operator
+bounds; a composite need not expose a fabricated common measurement grid.
+
+Evidence supplies `status`, `reason`, `model`, `gamma2`, `gamma21`, `eta` and
+`snapshot`, together with identity writing, independent replay and verification
+methods. Internal `_shifted_residual`, `_dc_residual_bound` and
+`_scattering_sigma` dispatch preserve per-kind physical evidence without
+requiring a shared `data` or `assumptions` field.
+"""
+abstract type AbstractScatteringCertificate end
+
+struct ScatteringCertificate <: AbstractScatteringCertificate
     status::Symbol
     reason::String
     gamma2::Float64
@@ -222,7 +235,7 @@ struct UniformStepBound{T<:NamedTuple}
     reason::String
     values::T
     embedding::Embedding
-    scattering::ScatteringCertificate
+    scattering::AbstractScatteringCertificate
     source_voltage::Float64
     snapshot::String
 end
@@ -241,7 +254,7 @@ struct CertifiedTrace
     segment_radii::Vector{Float64}
     valid_until::Float64
     tolerance::Float64
-    scattering::ScatteringCertificate
+    scattering::AbstractScatteringCertificate
     embedding::Embedding
     beta::Float64
     loop_margin::Float64

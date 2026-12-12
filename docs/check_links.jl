@@ -4,13 +4,16 @@ const BUILD = joinpath(@__DIR__, "build")
 const RELEASE_BUILD = startswith(get(ENV, "GITHUB_REF", ""), "refs/tags/v") &&
     !occursin('-', get(ENV, "GITHUB_REF_NAME", ""))
 const PREFIX = "/PortEmbedCertificates.jl/" * (RELEASE_BUILD ? "stable/" : "dev/")
-const ORIGIN = "https://www.itstorque.com"
+const ORIGIN = "https://circuitdynamics.github.io"
 const REPOSITORY_ROOT = dirname(@__DIR__)
 const EXPECTED_PAGES = Set(["index.html"; [
     "$page/index.html" for page in ("getting-started", "integration", "waveforms", "multiport", "methodology", "assumptions",
         "mathematics", "delayed-feedback", "uniform-step", "experiments", "rlc-fit",
         "rlc-bandwidth-pulses", "rlc-spacing-pulses", "circulator",
-        "development-proposal", "api", "contributing")
+        "development-proposal", "linear-networks", "linear-components", "composition",
+        "api", "linear-api", "raised-cosine-rlc", "nonlinear-environments",
+        "nonlinear-tubes", "nonlinear-certification", "standard-certification",
+        "nonlinear-api", "contributing")
 ]])
 
 function decode_entities(text)
@@ -96,7 +99,7 @@ metadata = 0
             url = attribute[1]
             isempty(url) && continue
             repository_link = match(
-                r"^https://github.com/itstorque/PortEmbedCertificates\.jl/(?:blob|edit)/[^/]+/([^#?]+)", url)
+                r"^https://github.com/CircuitDynamics/PortEmbedCertificates\.jl/(?:blob|edit)/[^/]+/([^#?]+)", url)
             if !isnothing(repository_link)
                 @test isfile(joinpath(REPOSITORY_ROOT, decode_percent(repository_link[1])))
             end
@@ -129,7 +132,7 @@ metadata = 0
     end
     for asset in ("site.css", "logo.svg", "brand/portembed-favicon.ico",
                   "circulator-benchmark.svg", "circulator-uniform.svg",
-                  "mismatched-load.svg", "noisy-rlc.svg", "rlc-bandwidth-pulses.svg",
+                  "mismatched-load.svg", "noisy-rlc.svg", "nonlinear-embeddings.svg", "rlc-bandwidth-pulses.svg",
                   "rlc-fit-diagnostics.svg", "rlc-spacing-pulses.svg", "uniform-step.svg")
         @test isfile(joinpath(BUILD, "assets", asset))
     end

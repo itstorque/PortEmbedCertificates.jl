@@ -30,6 +30,11 @@ It is a conditional worst-case enclosure, not a statistical confidence
 interval. An inconclusive result means accuracy was not proved, not that
 the circuit is unstable.
 
+The target is a **circuit containing one or more measured S-parameter blocks**.
+The surrounding components' laws, values, initialization and coupling remain
+part of the proof. Certifying standalone circuits without an S-block is not
+a separate product goal; such circuits may serve as validation references.
+
 ## Start here
 
 | Goal | Guide |
@@ -38,9 +43,12 @@ the circuit is unstable.
 | Understand the error budget | [Methodology](methodology.md) |
 | Select evidence for a measured device | [Physical assumptions](assumptions.md) |
 | Connect a block to its source and loads | [CircuitDynamics integration](integration.md) |
+| Use larger linear circuits or several fitted blocks | [Linear networks](linear-networks.md) |
+| Add audited nonlinear conductance loads | [Nonlinear embeddings](nonlinear-certification.md) |
 | Certify finite pulses or ramps | [Pulses and PWL sources](waveforms.md) |
 | Combine drives or observe several quantities | [Multiple drives and outputs](multiport.md) |
 | Check the theorems and their conditions | [Mathematical contract](mathematics.md) |
+| Assess kinetic, thermal and switching models | [Nonlinear physical study](nonlinear-environments.md) (these dynamic-device admissions remain proposed) |
 | Find constructors and options | [API reference](api.md) |
 
 ## Example: a loaded circulator
@@ -57,13 +65,23 @@ conditional enclosure.
 | | Contract |
 |---|---|
 | Device | Proper real rational nominal multiport; constant positive real power-wave references, possibly unequal by port |
-| Circuit | Supported linear source/load embedding; zero initial state and history |
+| Circuit | Supported linear embeddings and an experimental audited semilinear RLC class; zero initial storage and residual history |
 | Excitation and output | Scalar step or finite pulse/PWL schedule; simultaneous constant vector steps with componentwise outputs |
 | Delay | Restricted exact common-delay paths |
 | Coverage | Continuous time over the trusted prefix, including numerical and interpolation errors |
 
-Arbitrary nonlinear circuits, unknown histories and uncertain or general
-mixed delays are not covered. Independent multi-source PWL schedules are not
-yet supported. The earlier [pulse studies](rlc-bandwidth-pulses.md) retain
+The [semilinear path](nonlinear-certification.md) admits owned cubic and
+charge-free Shockley conductances, plus unknown smooth charge-free scalar
+laws when using the CircuitDynamics constitutive-proof-IR branch. Native and
+proof evaluation then share one closed law graph. The path uses continuous
+PWL sources and a verified explicit reduction. Its first native certificate
+covers the full requested horizon or refuses; it does not automatically search
+for a shorter prefix.
+It is not an arbitrary nonlinear-netlist interface.
+
+Nonlinear storage/internal-state devices, unknown histories and uncertain or
+general mixed delays are not covered by that native adapter.
+Independent vector PWL schedules remain unsupported by the existing linear
+waveform adapter. The earlier [pulse studies](rlc-bandwidth-pulses.md) retain
 their narrower example-local construction; use the [waveform API](waveforms.md)
 for general scalar pulse certification.

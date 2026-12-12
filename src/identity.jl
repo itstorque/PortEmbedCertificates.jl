@@ -46,13 +46,13 @@ function _embedding_digest(embedding::Embedding)
     _embedding_digest(matrices,embedding.nominal_snapshot)
 end
 
-function _embedding_identity_matches(embedding::Embedding,certificate::ScatteringCertificate)
+function _embedding_identity_matches(embedding::Embedding,certificate::AbstractScatteringCertificate)
     embedding.nominal_snapshot !== nothing &&
         embedding.nominal_snapshot == nominal_digest(certificate.model) &&
         embedding.snapshot == _embedding_digest(embedding)
 end
 
-function _require_embedding_identity(embedding::Embedding,certificate::ScatteringCertificate)
+function _require_embedding_identity(embedding::Embedding,certificate::AbstractScatteringCertificate)
     embedding.nominal_snapshot === nothing &&
         throw(VerificationError("embedding has no nominal binding; use embed_environment or supply nominal"))
     embedding.snapshot == _embedding_digest(embedding) ||
@@ -62,7 +62,7 @@ function _require_embedding_identity(embedding::Embedding,certificate::Scatterin
     nothing
 end
 
-function _write_scattering_identity(io,certificate)
+function _write_scattering_identity(io,certificate::ScatteringCertificate)
     model, data, assumptions = certificate.model, certificate.data, certificate.assumptions
     for array in (model.A,model.B,model.C,model.D,model.z0,data.frequency_hz,
                   data.s,data.radius,data.z0,certificate.envelope)
@@ -91,7 +91,7 @@ function _write_scattering_identity(io,certificate)
     end
 end
 
-function scattering_digest(certificate::ScatteringCertificate)
+function scattering_digest(certificate::AbstractScatteringCertificate)
     io = IOBuffer()
     _write_scattering_identity(io,certificate)
     for text in (string(certificate.status),certificate.reason)
@@ -100,9 +100,27 @@ function scattering_digest(certificate::ScatteringCertificate)
     bytes2hex(sha256(take!(io)))
 end
 
-function _require_scattering_identity(certificate::ScatteringCertificate)
+function _require_scattering_identity(certificate::AbstractScatteringCertificate)
     scattering_digest(certificate)==certificate.snapshot ||
         throw(VerificationError("scattering certificate inputs or bounds changed after construction"))
+end
+
+function _replay_scattering(certificate::ScatteringCertificate)
+    _require_scattering_identity(certificate)
+    fresh = certify_scattering(certificate.data,certificate.model,certificate.assumptions)
+    fresh.snapshot == certificate.snapshot ||
+        throw(VerificationError("scattering bounds do not match independently replayed evidence"))
+    fresh
+end
+
+_shifted_residual(certificate::ScatteringCertificate) = certificate.assumptions.shifted_residual
+_scattering_sigma(certificate::ScatteringCertificate) = certificate.assumptions.sigma
+
+function _dc_residual_bound(certificate::ScatteringCertificate)
+    residual = _complex_enclosure(certificate.data.s[:,:,1]) -
+               interval_response(certificate.model,interval(0.))
+    min(certificate.gamma2,
+        sup(interval(norm_upper(residual))+interval(certificate.data.radius[1])))
 end
 
 function verify_certificate(certificate::ScatteringCertificate)

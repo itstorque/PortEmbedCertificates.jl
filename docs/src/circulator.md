@@ -45,7 +45,7 @@ The coupling is
 Y_g=G_0\begin{bmatrix}0&1&-1\\-1&0&1\\1&-1&0\end{bmatrix}.
 ```
 
-The [physical realization](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/examples/circulator_model.jl)
+The [physical realization](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/examples/circulator_model.jl)
 has six states and ``D=-I``. At resonance,
 ``|S_{21}|\approx0.980295``, ``|S_{12}|\approx0.009706`` and the maximum
 singular value is approximately ``0.990050``. Reciprocity is not asserted.

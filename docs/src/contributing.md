@@ -28,7 +28,7 @@ For optional external HTTP checks, set `DOCS_LINKCHECK=true` when building.
 ## Deployment
 
 Development URL:
-**[www.itstorque.com/PortEmbedCertificates.jl/dev/](https://www.itstorque.com/PortEmbedCertificates.jl/dev/)**.
+**[circuitdynamics.github.io/PortEmbedCertificates.jl/dev/](https://circuitdynamics.github.io/PortEmbedCertificates.jl/dev/)**.
 
 | Event | Action |
 |---|---|
@@ -47,7 +47,7 @@ Pull-request previews are disabled.
 3. Allow the `dev` branch and release tags in the `github-pages` deployment
    environment's protection rules.
 
-The project site inherits the user site's custom domain; no project `CNAME`
-is needed. Hosting and DNS are configured separately from this repository.
+The project site uses the organization's `circuitdynamics.github.io` host;
+no custom domain, project `CNAME`, or DNS change is needed.
 See the [Documenter hosting guide](https://documenter.juliadocs.org/stable/man/hosting/)
 for authentication and versioning.

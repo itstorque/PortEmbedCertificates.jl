@@ -99,7 +99,7 @@ end
 function _uniform_values(embedding, certificate, voltage, witness)
     a,bu,bw,ca,dau,daw,ly,jy,ky = (getfield(embedding,name) for name in
         (:A,:Bu,:Bw,:Ca,:Dau,:Daw,:Ly,:Jy,:Ky))
-    evidence = certificate.assumptions.shifted_residual
+    evidence = _shifted_residual(certificate)
     p = witness.gain.P
     alpha = _uniform_decay_rate(a,p)
     alpha === nothing && return nothing
@@ -124,10 +124,8 @@ function _uniform_values(embedding, certificate, voltage, witness)
     residual_step_peak = shifted_norm/(2sqrt(interval(pi)*shift))
     residual_step_energy = residual_step_peak/sqrt(2shift)
     gamma_infinity = interval(certificate.eta)+residual_step_peak
-    dc_residual = _complex_enclosure(certificate.data.s[:,:,1]) -
-                  interval_response(certificate.model,interval(0.))
     delta_dc = interval(min(certificate.gamma2,sup(gamma_infinity),
-        sup(interval(norm_upper(dc_residual))+interval(certificate.data.radius[1]))))
+        _dc_residual_bound(certificate)))
     dc_margin = dc_gain*delta_dc
     sup(dc_margin) < 1 || return nothing
     a_dc = interval(norm_upper(nominal_dc))/(1-dc_margin)
@@ -212,22 +210,19 @@ This object is not a waveform center or an accuracy certificate for a simulator.
 Finite-grid numerical/interpolation errors are additionally checked by
 `certify_step(...; bound_method=:uniform)`.
 """
-function uniform_step_bound(embedding::Embedding,certificate::ScatteringCertificate;
+function uniform_step_bound(embedding::Embedding,certificate::AbstractScatteringCertificate;
         source_voltage=0.2)
     isfinite(source_voltage) ||
         throw(ArgumentError("source voltage must be finite"))
     voltage = Float64(source_voltage)
     isfinite(voltage) || throw(ArgumentError("source voltage overflows Float64"))
     _require_embedding_identity(embedding,certificate)
-    if certificate.status == :bounded
-        _require_scattering_identity(certificate)
-        certificate = certify_scattering(certificate.data,certificate.model,certificate.assumptions)
-    end
+    certificate = _replay_scattering(certificate)
     if certificate.status != :bounded
         return _uniform_result(certificate.status,certificate.reason,(;),
             embedding,certificate,voltage)
     end
-    certificate.assumptions.shifted_residual === nothing &&
+    _shifted_residual(certificate) === nothing &&
         return _uniform_result(:inconclusive,
             "uniform bounds require independently justified shifted residual L2 evidence",
             (;),embedding,certificate,voltage)
@@ -289,8 +284,8 @@ end
 function verify_certificate(bound::UniformStepBound)
     bound.status == :bounded && _uniform_digest(bound) == bound.snapshot || return false
     _embedding_identity_matches(bound.embedding,bound.scattering) || return false
-    certificate = certify_scattering(bound.scattering.data,bound.scattering.model,
-                                     bound.scattering.assumptions)
+    verify_certificate(bound.scattering) || return false
+    certificate = _replay_scattering(bound.scattering)
     fresh = uniform_step_bound(bound.embedding,certificate;source_voltage=bound.source_voltage)
     fresh.status == :bounded && fresh.snapshot == bound.snapshot
 end

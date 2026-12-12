@@ -6,11 +6,11 @@ Use **Julia 1.11 or newer**. Both packages are unregistered; from a checkout:
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/itstorque/CircuitDynamics.jl")
+Pkg.add(url="https://github.com/CircuitDynamics/CircuitDynamics.jl")
 Pkg.develop(path="/absolute/path/to/PortEmbedCertificates.jl")
 ```
 
-The [example environment](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/examples/Project.toml)
+The [example environment](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/examples/Project.toml)
 pins the CircuitDynamics revision used by the experiments.
 
 ## Measurement conventions

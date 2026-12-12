@@ -10,6 +10,11 @@ CircuitDynamics performs fitting and production transient simulation.
 PortEmbedCertificates constructs the verified embedding and encloses physical,
 numerical and continuous inter-sample error.
 
+For a larger RLC/controlled-source netlist, custom linear stamps or several
+measured fitted instances, use the [linear-network interface](linear-networks.md).
+It verifies joint descriptor elimination from native component stamping;
+the terminal convenience examples below remain useful for simpler loads.
+
 For several simultaneous constant sources or vector observables, use the
 [multi-source interface](multiport.md). It runs one native circuit and returns
 componentwise balls with separate units and tolerances and one common prefix.

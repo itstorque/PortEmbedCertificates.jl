@@ -1,9 +1,33 @@
 # Capability map and development proposal
 
-**Recommendation:** make correctly reduced linear circuits easy to certify
-before extending the theorem to nonlinear circuits. In parallel, unify source
-schedules and improve error-budget reporting. Then add compositional
-certification for several measured blocks.
+**Implementation update:** the bounded linear-network extractor, custom
+linear stamp contract and compositional multi-block proof are implemented.
+An experimental [semilinear native certificate](nonlinear-certification.md)
+now adds audited cubic/charge-free Shockley conductances, scalar sector
+centering and endpoint-Hermite defect validation. With the CircuitDynamics
+constitutive-proof-IR branch it also admits previously unknown smooth
+charge-free scalar laws from the same native graph, without PEC equations.
+See [current linear-network coverage](linear-networks.md) and
+[composition](composition.md). Section 1 records the earlier update at
+`402d1ab`; the capability map describes the current implementation. The
+original milestone labels are retained below with implementation-status notes.
+
+**Recommendation:** extend the first single-source constitutive proof lowering
+from charge-free scalar graphs to verified constant-storage/internal-state
+and regular algebraic models. Component authors should supply their
+CircuitDynamics equations once, not maintain a separate PEC law or manually
+derived slope bounds. The local native-IR branch now supplies the generic
+graph evaluator and scalar-conductance admission; broader storage/reduction
+support remains proposed. Retain rigorous refusal for unsupported operations
+or unproved regularity, and reuse the existing Hermite/closure machinery.
+Retain the same measured-S and hardware-applicability obligations; nominal
+parameter values do not establish physical tolerances or model validity.
+
+**Product scope:** certify how measured S-parameter uncertainty propagates
+through the surrounding circuit into physical-output error. Circuits containing
+one or more measured S-blocks are the target. Standalone circuits without an
+S-block are useful analytical references and validation cases, not a separate
+general-purpose circuit-certification goal.
 
 This document separates **implemented features**, **native simulation
 capabilities** and **proposed work**. A CircuitDynamics simulation can be
@@ -18,14 +42,14 @@ assumptions or full nonemptiness of their intersection.
 
 The native capability audit uses the CircuitDynamics revision pinned by the
 example environment,
-[`ae4e2a7`](https://github.com/itstorque/CircuitDynamics.jl/tree/ae4e2a753641d715d0dcd562d6e392ff8f0b0454).
-It is not a claim about every later upstream revision. The comparison below
+[`ae4e2a7`](https://github.com/CircuitDynamics/CircuitDynamics.jl/tree/ae4e2a753641d715d0dcd562d6e392ff8f0b0454).
+It is not a claim about every later upstream revision. The section 1 comparison
 uses the previous PortEmbedCertificates development release, `ca703dc`, as
 its baseline.
 
-## 1. What existed, and what was just added
+## 1. Baseline: features added at `402d1ab`
 
-| Area | Previous development release | Added in this update |
+| Area | Previous development release | Added at `402d1ab` |
 |---|---|---|
 | Physical uncertainty | Deterministic measurement tubes, analytic-strip and residual-tail evidence; complete-frequency residual bounds | Same physical assumptions; no new inference of missing physics from the fit |
 | Circuit interconnection | Rational multiport block in a caller-reduced linear environment; R/C terminal convenience adapter | Same topology convenience, with multiple constant Thevenin sources |
@@ -36,7 +60,7 @@ its baseline.
 | Identity checks | Scattering and trace snapshots existed, but did not establish the reduced embedding's nominal association | Reduced matrices bind to the exact nominal realization and ordered references; mismatches and mutations refuse |
 | Delays | Restricted exact common-delay step and finite-echo paths | Unchanged; the new waveform/vector adapters do not extend delay coverage |
 
-### New public interfaces
+### Public interfaces added in that update
 
 | Interface | Role |
 |---|---|
@@ -57,28 +81,40 @@ matrix acts. Its output box is a simultaneous deterministic enclosure, not
 an assumption of independent errors. Different output coordinates may have
 different units; there is no invented volts/amperes aggregate norm.
 
-These are presently separate paths: arbitrary independent multi-source PWL
-schedules and vector waveform outputs are **not yet implemented**. See the
-[waveform](waveforms.md) and [vector-step](multiport.md) guides for exact contracts.
+These remain separate linear adapters: independent multi-source PWL schedules
+and vector waveform outputs are not implemented by those APIs. The new
+[semilinear adapter](nonlinear-certification.md) has its own continuous
+vector-PWL source contract; this does not silently expand the earlier methods.
+See the [waveform](waveforms.md) and [vector-step](multiport.md) guides.
 
-## 2. Which circuits can we simulate or certify?
+## 2. Which circuits containing S-parameter blocks can we simulate or certify?
 
-Here, **native TD** means constructing a CircuitDynamics circuit directly.
-The PortEmbedCertificates production adapters are narrower convenience
-builders; they are not arbitrary-netlist front ends.
+Here, **native TD** means constructing the circuit, including its fitted
+S-blocks, in CircuitDynamics. Native component support is not itself a
+PortEmbedCertificates certificate. The production adapters verify only their
+documented circuit classes; they are not arbitrary-netlist front ends.
 
-| Circuit or component | Native CircuitDynamics TD | Current physical-output certification |
+| Circuit being considered | Native CircuitDynamics TD | Current physical-output certification |
 |---|---|---|
-| Fitted rational S-parameter block with resistive/reactive loading | Yes, using a realizable state-space block | Yes for supported source/history contracts and passing witnesses; convenience builders provide R/C terminations |
-| S-block with a larger linear RLC network, linear controlled sources or transformers | Supported through regular MNA/stamps or supported device models | Possible through a **correct caller-derived linear wave reduction**; no automatic verified extraction from that netlist |
-| Custom linear component | Yes through linear state-space or terminal-device interfaces | Possible if represented by a justified rational linear reduction, including all relevant uncertainty |
-| Custom nonlinear component | Yes through `TerminalDevice` / `@device`, subject to charge/storage regularity and solver convergence | No general nonlinear environment theorem |
-| Current-dependent kinetic inductance | Native `KineticInductor` model | No certificate for its full nonlinear dynamics; replacing it by a linear inductor certifies only the resulting LTI model |
-| Josephson junction | Native RCSJ `JosephsonJunction`; transient phase can traverse wells | No full junction/phase-slip waveform certificate |
-| Several fitted S-blocks in one circuit | Supported assembly architecture: each instance stamps into one coupled MNA system | No automatic composition of separate scattering certificates or native-instance bindings |
-| Ideal transmission lines | Native method-of-characteristics TD support | Only the documented exact common-delay certificate paths, not arbitrary line networks or uncertain delays |
-| Higher-index, singular or inconsistent ideal networks | Not an unrestricted capability; singular stepping systems can fail explicitly | Not automatically regularized; verified elimination and witness tests must pass |
-| Linear time-varying circuits | Not established by this audit as a general native solver contract | Outside the present LTI theorem |
+| S-block + supported R/C source/load environment | Yes, using a realizable state-space block | Current theorem, subject to physical evidence, supported source/history contracts and passing proof checks |
+| S-block + larger linear RLC network, controlled sources or ideal transformers | Supported through native stamps and explicit constraints | Current verified extraction for R/L/C, E/F/G/H and declared transformer constraints; native mutual-inductance `K` cards are not yet supported |
+| S-block + custom linear component | Yes through linear state-space or terminal-device interfaces | Current verified extraction for declared `LinearStampComponent` laws; arbitrary native callbacks are not automatically certified. Justified caller-derived reductions remain available |
+| S-block + audited cubic/charge-free Shockley conductance | One fully coupled native semilinear solve | Experimental verified admission with scalar sectors, Hermite defects, exact `Dzn=0`, physical parameter/domain evidence and passing closure |
+| S-block + unknown closed-IR scalar conductance | Same native constitutive graph drives the coupled solve | Experimental generic admission on the constitutive-proof-IR branch; automatic derivative bounds and optional parameter boxes; no duplicate PEC equation |
+| S-block + arbitrary custom nonlinear component | Native `TerminalDevice` / `@device` simulation, subject to charge/storage regularity and solver convergence | Not automatically admitted; a justified caller-derived reduction and whole-domain evidence can use the lower-level conditional theorem |
+| S-block + current-dependent kinetic inductance | Native `KineticInductor` model | No certificate for its full nonlinear dynamics; replacing it by a linear inductor certifies only the resulting LTI circuit |
+| S-block + Josephson junction | Native RCSJ `JosephsonJunction`; transient phase can traverse wells | Requires additional verified native admission, including storage/phase-domain and any event-time obligations |
+| Several fitted S-blocks + surrounding linear circuitry | Each instance contributes to one coupled native MNA solve | Current conservative compositional proof and native bindings; separate block evidence is retained and the full coupled loop must pass |
+| S-block + ideal transmission lines | Native method-of-characteristics TD support | Only the documented exact common-delay certificate paths, not arbitrary line networks or uncertain delays |
+| S-block + higher-index, singular or inconsistent ideal network | Not an unrestricted capability; singular stepping systems can fail explicitly | Not automatically regularized; verified elimination and witness tests must pass |
+| S-block + linear time-varying environment | Not established by this audit as a general native solver contract | Outside the present LTI theorem |
+| Circuit with no S-block | Native analysis depends on the components and solver contract | Not a required product capability; useful as an analytical reference or validation case |
+
+The surrounding circuit is still part of the proof: its constitutive laws,
+component values, initialization and coupling affect the output bound. The
+current native extractor treats external component values as known constants;
+it does not infer physical tolerance boxes. Unrepresented parameter variation,
+parasitics or initial energy remain outside the certified claim.
 
 "Linear" is not sufficient by itself. The current rational proof needs a
 well-defined reduced connection, verified stability/gain witnesses and
@@ -104,24 +140,27 @@ capacitor can demand an impulse current. A distribution-valued output cannot
 have a finite pointwise current-error ball. Finite edge times and a regular,
 consistent connection are physical modeling choices, not just solver settings.
 
-The certificate currently consumes reduced wave equations, not an
-unexamined compiled netlist:
+For caller-derived environments, the raw wave-environment API consumes
+reduced equations:
 
 ```math
 \dot x_{\rm le}=A_{\rm le}x_{\rm le}+B_b b+B_u u,\qquad
 a=C_a x_{\rm le}+D_b b+D_u u.
 ```
 
-Supplying these matrices is a declaration that they describe the same
+Supplying raw matrices is a declaration that they describe the same
 physical connection as the simulation. Model binding now prevents an
 accidental nominal mismatch; it does not prove that the declared topology,
-state ordering or component laws were reduced correctly.
+state ordering or component laws were reduced correctly. The
+[linear-network extractor](linear-networks.md) instead verifies supported
+native stamps and a joint descriptor reduction, including the fitted blocks.
+Neither route proves that a declared constitutive law describes the hardware.
 
 A custom component's constitutive law is also a physical assumption.
 A nominal stamp does not enclose component tolerances, parasitics or omitted
 losses unless those are represented in the evidence.
 
-### Kinetic inductance and Josephson junctions
+### S-blocks with kinetic inductance or Josephson junctions
 
 The native kinetic-inductor model uses a smooth cubic flux law:
 
@@ -175,17 +214,14 @@ stamps to the same MNA circuit. They can interact with each other and with
 nonlinear devices. This is one coupled solve, not separate simulations
 whose results are added afterward.
 
-The present certificate represents one nominal `RationalScattering` model
-and one residual operator. A many-port model and several independently
-measured physical blocks are different concepts.
+A many-port model and several independently measured physical blocks are
+different concepts. The exported `compose_scattering` rule preserves the
+constituent certificates; `circuitdynamics_linear_network` binds their actual
+native instances and surrounding supported linear circuit to one proof.
+Simply adding independently computed output radii is generally invalid when
+the blocks reflect into one another.
 
-It is possible today to build a composite nominal model and supply
-independently justified **joint** evidence manually. That is not an exported
-composition rule for existing certificates. Simply adding independently
-computed output radii is generally invalid when the blocks reflect into
-one another.
-
-The proposed representation is
+The implemented representation is
 
 ```math
 S_0=\operatorname{diag}(S_{0,1},\ldots,S_{0,N}),\qquad
@@ -196,12 +232,13 @@ with all coupling in the common linear environment. Each block keeps its
 own port references, measurement grid, priors and nominal identity.
 Different measurement grids need not be interpolated into invented data.
 
-A first implementation can use a conservative unstructured fallback:
+The initial implementation uses a conservative unstructured bound:
 for normalized wave coordinates, the induced L2 residual gain of this
 block-diagonal operator is bounded by the largest block gain. The complete
-peak/feedthrough and feedback proof must still be assembled consistently.
-A later structured proof can retain per-block budgets and certified
-block scalings instead of discarding this structure.
+peak/feedthrough and feedback proof is assembled consistently; see
+[composition](composition.md) for the other bounds and optional shifted
+evidence. A later structured proof can retain per-block budgets and certified
+block scalings rather than collapsing this structure to aggregate bounds.
 
 This construction assumes that the chosen component boundaries contain
 the intended coupling. Unmodeled electromagnetic crosstalk between nominally
@@ -346,18 +383,20 @@ numerical error, refine the output grid for chord error, and improve physical
 evidence for model error. Tightening all tolerances cannot fix a physical
 error floor or a failed uncertainty-loop margin.
 
-## 6. Proposed implementation order
+## 6. Original milestones and current status
 
-Names in this section describe proposed interfaces, not existing APIs.
-Each milestone should preserve the rule: **CircuitDynamics computes
+P1 now has a bounded verified extraction baseline, including declared custom
+linear laws; P3 has a conservative compositional implementation. Their remaining
+extensions, P2, P4 and P5 are proposed work. Every milestone concerns circuits
+containing measured S-blocks and preserves the rule: **CircuitDynamics computes
 production trajectories; PortEmbedCertificates verifies their scope and
 physical error bounds.**
 
 ### P1. Verified linear-netlist/environment extraction
 
-**Why first:** it removes the largest current trust/usability gap. Experts
-should not have to hand-derive a second representation of the circuit and
-hope that it matches the native simulation.
+**Implemented baseline:** [supported extraction](linear-networks.md) removes
+the need to hand-derive a second representation of these circuits. The
+following design goals also identify boundaries for further extensions.
 
 - Consume compiled topology, linear stamps, source maps and observable maps
   from CircuitDynamics. Start with one rational measured block and supported
@@ -369,12 +408,14 @@ hope that it matches the native simulation.
 - Retain algebraic variables until a verified index-1 elimination succeeds.
   Verify the required solves/inverses with outward rounding; do not treat a
   floating pseudoinverse as a proof or silently add parasitic conductances.
-- Produce the existing wave-environment matrices, native state/port maps and
-  an auditable reduction witness. Bind topology, values, nominal instances,
+- Produce reduced proof matrices, native state/port maps and an auditable
+  joint descriptor witness. Bind topology, values, nominal instances,
   references, initialization and observables into its identity.
-- Preserve declared component intervals. Unknown custom stamps, nonlinear
-  laws, higher-index connections and unsupported delays must give specific
-  refusals. Add verified stamp contracts for custom linear devices later.
+- Future external component-tolerance support must preserve declared
+  intervals; the current extractor uses known constant component values.
+  Unknown custom stamps, nonlinear laws, higher-index connections and
+  unsupported delays must give specific refusals. Declared custom linear
+  laws now use the [verified stamp contract](linear-components.md).
 
 **Acceptance:** ladder/filter/transformer and controlled-source examples;
 unequal references; differential voltage/current outputs; floating nodes;
@@ -409,10 +450,14 @@ evidence.
 
 ### P3. Compositional certification of several measured blocks
 
+**Implemented baseline:** [composition](composition.md) and native instance
+bindings provide the conservative coupled proof. Structured sharpening remains
+future work.
+
 - Associate each native instance with its own immutable model/certificate.
   Reuse P1's common environment extraction rather than simulating blocks
   separately.
-- Implement the conservative stacked-residual proof first, including
+- Use the implemented conservative stacked-residual baseline, including
   feedthrough loops, compatible shifted evidence and zero-history contracts.
 - Retain block structure for sharper sufficient tests and per-block error
   attribution. Never assume that uncertainty realizations are statistically
@@ -425,8 +470,8 @@ fallback with independently derived composite-circuit bounds.
 
 ### P4. Sharper bounds and budget-directed refinement
 
-Basic budget reporting can proceed alongside P1/P2. Optimization should
-follow a correct, auditable baseline, not replace it.
+Basic budget reporting can build on P1/P3 while P2 is developed. Optimization
+should follow a correct, auditable baseline, not replace it.
 
 - Report model, numerical and chord bounds per cell/output, plus margin and
   evidence failures. Separate nominal enclosure width from center/midpoint
@@ -450,6 +495,20 @@ interval calculation.
 
 ### P5. Nonlinear local tubes and large-signal RF: a separate theorem track
 
+The [semilinear certificate](nonlinear-certification.md) now implements a first
+bounded admission with owned cubic and charge-free Shockley laws, physical
+parameter intervals, constant scalar-sector centering, exact endpoint-Hermite
+reconstruction and replayable coupled closure. Its first native path supports
+zero history and continuous PWL inputs, issuing a full-horizon certificate or
+refusing. It is not a general nonlinear-netlist certifier.
+The constitutive-proof-IR branch extends this to unknown closed-graph scalar
+conductances, retaining the same law for native and interval/derivative
+evaluation. Broader charge/internal-state admission is still future work.
+
+The [nonlinear physical study](nonlinear-environments.md) also contains
+nanowire approximation bounds and an executed native kinetic-inductance
+diagnostic. Nonlinear storage/internal-state admission remains unimplemented.
+
 For kinetic inductance or junction circuits, start with a finite operating
 domain, not a claim of arbitrary nonlinear coverage.
 
@@ -462,10 +521,12 @@ domain, not a claim of arbitrary nonlinear coverage.
 4. Treat branch changes, junction phase slips and event-time enclosures as
    additional proof obligations, not ordinary voltage error bars.
 
-A useful first demonstration is a weakly nonlinear kinetic inductor in a
-linear measured environment. A subcritical RCSJ libration is another bounded
-target. General switching/SFQ or pumped-amplifier operation is a later,
-substantially harder milestone.
+The current demonstration uses two different audited current laws connected to
+noisy measured RLC blocks and compares native physical-reference trajectories
+at nodes and midpoints. A positive-differential kinetic inductor is a next
+storage-law target; subcritical RCSJ libration adds phase-state obligations.
+General switching/SFQ or pumped-amplifier operation remains substantially
+harder.
 
 X-parameters/harmonic conversion models are a possible **steady-state**
 large-signal interface, not a replacement for causal transient evidence.
@@ -476,15 +537,16 @@ characterized amplitude/bias domain.
 
 ## 7. Recommended next deliverable
 
-Implement **P1 plus readable per-cell error-budget diagnostics**, with a
-worked measured-filter example in a nontrivial linear RLC environment and
-current as well as voltage output. This immediately broadens practical use
-without changing the physical theorem.
+Build on the implemented P1/P3 baseline with **readable per-cell error-budget
+diagnostics and budget-directed refinement** from P4. Use the existing
+measured-block RLC, custom-component and several-block examples as benchmarks,
+including voltage and current outputs.
 
-Proceed to P2 for mixed DC/pulse/coherent-tone applications, then P3 for
-several measured devices. Use the resulting benchmarks to direct P4.
-Keep P5 explicitly experimental until its independent evidence and
-invariant-domain proof are complete.
+P2 remains the source extension for independent vector schedules and exact
+coherent tones. Structured multi-block bounds can sharpen the conservative
+P3 proof. Keep P5 explicitly experimental until its independent evidence and
+invariant-domain proof are complete. None of these milestones requires a
+separate general-purpose certifier for circuits without S-blocks.
 
 ## Evidence and related documentation
 
@@ -494,15 +556,18 @@ Current certificate contracts:
 [physical evidence](assumptions.md),
 [waveforms](waveforms.md),
 [vector steps](multiport.md),
+[linear networks](linear-networks.md),
+[custom linear components](linear-components.md),
+[composition](composition.md),
 [uniform steps](uniform-step.md) and
 [exact-delay feedback](delayed-feedback.md).
 
 Pinned native implementation and model references:
 
-- [Custom devices and linear blocks](https://github.com/itstorque/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/docs/src/devices.md)
-- [Kinetic-inductor law](https://github.com/itstorque/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/models/nonlinear/kinetic_inductor.jl)
-- [Josephson/RCSJ model and analysis restrictions](https://github.com/itstorque/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/models/nonlinear/josephson.jl)
-- [State-space block stamping](https://github.com/itstorque/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/src/modeling/blocks/state_space.jl)
-- [Compiled-circuit transient controls](https://github.com/itstorque/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/src/analysis/transient/nonlinear.jl)
-- [Legacy linear transient engine](https://github.com/itstorque/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/src/analysis/transient/linear.jl)
-- [Harmonic-balance conventions](https://github.com/itstorque/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/docs/src/harmonic-balance.md)
+- [Custom devices and linear blocks](https://github.com/CircuitDynamics/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/docs/src/devices.md)
+- [Kinetic-inductor law](https://github.com/CircuitDynamics/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/models/nonlinear/kinetic_inductor.jl)
+- [Josephson/RCSJ model and analysis restrictions](https://github.com/CircuitDynamics/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/models/nonlinear/josephson.jl)
+- [State-space block stamping](https://github.com/CircuitDynamics/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/src/modeling/blocks/state_space.jl)
+- [Compiled-circuit transient controls](https://github.com/CircuitDynamics/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/src/analysis/transient/nonlinear.jl)
+- [Legacy linear transient engine](https://github.com/CircuitDynamics/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/src/analysis/transient/linear.jl)
+- [Harmonic-balance conventions](https://github.com/CircuitDynamics/CircuitDynamics.jl/blob/ae4e2a753641d715d0dcd562d6e392ff8f0b0454/docs/src/harmonic-balance.md)

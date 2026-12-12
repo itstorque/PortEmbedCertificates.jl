@@ -89,6 +89,22 @@ function _delay_write(io, value::AbstractArray)
         _delay_write(io, entry)
     end
 end
+function _stable_dictionary_keys(value,writer)
+    sort!(collect(keys(value));by=key->begin
+        buffer=IOBuffer()
+        _delay_write(buffer,string(typeof(key)))
+        writer(buffer,key)
+        bytes2hex(take!(buffer))
+    end)
+end
+function _delay_write(io,value::AbstractDict)
+    _delay_write(io,("dictionary",string(typeof(value)),length(value)))
+    for key in _stable_dictionary_keys(value,_delay_write)
+        _delay_write(io,string(typeof(key)))
+        _delay_write(io,key)
+        _delay_write(io,value[key])
+    end
+end
 function _delay_write(io, value)
     write(io, UInt8(8))
     _delay_write(io, string(typeof(value)))

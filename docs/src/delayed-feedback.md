@@ -181,7 +181,7 @@ but that does not make the suffix meet the requested accuracy.
   for the delayed closed loop. Further dissipativity/stability analysis is
   needed for that stronger claim.
 
-The [circulator driver](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/examples/run_circulator.jl) illustrates independent
+The [circulator driver](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/examples/run_circulator.jl) illustrates independent
 physical-reference comparisons and insufficient-bandwidth refusal. Those
 validation comparisons do not supply a theorem for unsupported delays.
 
@@ -222,7 +222,7 @@ Unlike the finite-echo feedback API, `certify_matched_delay_step` accepts
 source-direct prearrival ball and the shifted core continuation.
 It also forwards `bound_method=:auto`, `:energy` or `:uniform` to the inner
 rational certificate; the uniform option still requires its extra evidence.
-See [`delays.jl`](https://github.com/itstorque/PortEmbedCertificates.jl/blob/dev/src/delays.jl),
+See [`delays.jl`](https://github.com/CircuitDynamics/PortEmbedCertificates.jl/blob/dev/src/delays.jl),
 [the proof](mathematics.md#7-exact-common-delay-a-restricted-additional-theorem)
 and `julia --project=examples examples/exact_delay.jl`.
 That driver uses actual CircuitDynamics undelayed-core centers with this

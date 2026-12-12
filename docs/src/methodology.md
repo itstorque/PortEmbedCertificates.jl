@@ -117,8 +117,11 @@ witness is inconclusive, not proof of instability. The
 echoes over a finite horizon.
 
 The environment must use the model's port order and power-wave references.
-Its physical reduction remains the caller's responsibility; matrix dimensions
-alone do not establish a valid circuit reduction.
+For raw, caller-supplied matrices, the physical reduction remains the caller's
+responsibility; dimensions alone do not establish a valid circuit reduction.
+The [linear-network interface](linear-networks.md) instead verifies native
+primitive/custom stamps and the joint descriptor reduction within its
+explicitly supported circuit class.
 
 ```@raw html
 <a id="production-adapters"></a>
@@ -142,7 +145,12 @@ Each cell combines three contributions:
 | Numerical | Discrepancy between CircuitDynamics samples and validated nominal endpoints |
 | Inter-sample | Departure from the endpoint chord, including supported arrival jumps |
 
-The center is piecewise linear through the supplied samples.
+The existing linear trace center is piecewise linear through the supplied
+samples. The [nonlinear adapter](nonlinear-certification.md) instead validates
+an endpoint-Hermite state reconstruction and its physical output map, without
+requiring solver-specific dense output. Its continuous defect is charged once
+in the coupled physical proof; a separate nominal numerical radius is not
+added a second time.
 `output_ball` additionally encloses query arithmetic. Query times must be
 finite and exactly representable as Float64.
 

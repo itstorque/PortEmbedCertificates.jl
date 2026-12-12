@@ -6,7 +6,7 @@
 
 **Certified time-domain error bounds for S-parameter circuit simulations—built
 as an add-on to
-[CircuitDynamics.jl](https://github.com/itstorque/CircuitDynamics.jl).**
+[CircuitDynamics.jl](https://github.com/CircuitDynamics/CircuitDynamics.jl).**
 
 Embedding measured S-parameters in a time-domain simulation leaves an accuracy
 question that a good fit alone cannot answer. A finite, noisy VNA sweep does
@@ -30,6 +30,12 @@ vector box) and the longest time prefix meeting the requested output
 tolerance—or an explicit
 refusal when the evidence or proof is insufficient.
 
+**Scope:** circuits containing one or more measured S-parameter blocks in a
+supported surrounding environment. Its component laws, values, initialization
+and coupling are part of the certificate's premises. Standalone circuits
+without an S-block are useful validation references, not a separate
+general-purpose circuit-certification goal.
+
 ```text
 measured S + justified physical priors → complete-frequency residual bounds
                                      → actual source/load embedding
@@ -44,15 +50,19 @@ CircuitDynamics nominal samples      → scalar center f(t) and radius g_err(t)
   or prove that the full physical assumption class is nonempty.
 - **Conservative refusal:** failure means the requested accuracy was not
   proved—not that the hardware is unstable or the nominal simulation wrong.
-- **Scope and architecture:** supported linear embeddings and exact-delay
-  cases only, not arbitrary/uncertain delays or nonlinear circuits. Centers
-  are piecewise linear through CircuitDynamics samples. Verified exponentials
-  are proof kernels, not a competing simulator; analytic physical circuits
-  are validation-only references.
+- **Scope and architecture:** supported linear embeddings, restricted
+  exact-delay cases, and an experimental native semilinear path with audited
+  cubic or charge-free Shockley conductances. The CircuitDynamics
+  constitutive-proof-IR branch additionally supports unknown smooth
+  charge-free scalar laws without duplicate PEC equations. Arbitrary nonlinear
+  devices,
+  uncertain/general delays and hybrid switching are not covered. Linear
+  centers use sample chords; the nonlinear path uses endpoint-Hermite
+  reconstruction. Verified kernels are not a competing production simulator.
 
 ## Read in this order
 
-[Documentation website](https://www.itstorque.com/PortEmbedCertificates.jl/dev/) ·
+[Documentation website](https://circuitdynamics.github.io/PortEmbedCertificates.jl/dev/) ·
 [Local documentation build](docs/README.md)
 
 | Guide | Purpose |
@@ -60,6 +70,8 @@ CircuitDynamics nominal samples      → scalar center f(t) and radius g_err(t)
 | [Methodology](docs/src/methodology.md) | From VNA data to voltage balls, with the circuit interpretation before the mathematics. |
 | [Physical assumptions](docs/src/assumptions.md) | Evidence checklist, device-by-device table and family/direct-prior recipes. |
 | [CircuitDynamics integration](docs/src/integration.md) | Source/load topology, native simulation and certification options. |
+| [Larger linear networks](docs/src/linear-networks.md) | Verified RLC/controlled-source extraction, custom linear laws and several fitted blocks in one native solve. |
+| [Nonlinear embeddings](docs/src/nonlinear-certification.md) | Audited conductance laws, scalar sector centering, endpoint-Hermite defects and hardware-conditional waveform tubes. |
 | [Pulses and PWL sources](docs/src/waveforms.md) | Finite scalar schedules, jump sides and continuous-time error bounds. |
 | [Multiple drives and outputs](docs/src/multiport.md) | Simultaneous constant sources and componentwise vector observables. |
 | [Mathematical contract](docs/src/mathematics.md) | Norms, normalization, sufficient conditions and source-linked proof details. |
@@ -77,7 +89,7 @@ unregistered. For an existing checkout of this development branch:
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/itstorque/CircuitDynamics.jl")
+Pkg.add(url="https://github.com/CircuitDynamics/CircuitDynamics.jl")
 Pkg.develop(path="/absolute/path/to/PortEmbedCertificates.jl")
 ```
 
@@ -149,6 +161,7 @@ caller-derived reductions must explicitly declare their nominal model.
 | Uniform step option | Same rational embedding, with additional independently justified shifted residual energy. Bounds physical model error for all `t ≥ 0`; a numerical trace still has a finite trusted grid. |
 | `certify_waveform` | Finite scalar pulse/PWL schedules, reflective/reactive rational environments and scalar output. Separate one-sided jump balls; finite-energy feedback and inter-sample enclosures. [Guide](docs/src/waveforms.md). |
 | `certify_multi_step` | Simultaneous constant vector drives and linear vector observables in a rational environment. Componentwise units, tolerances and output balls share one trusted prefix and one matrix residual. [Guide](docs/src/multiport.md). |
+| Native linear-network adapters | Known R/L/C and E/F/G/H stamps, explicit ideal-transformer constraints, audited custom linear components, and separately certified fitted blocks. Verified joint index-one reduction; vector steps or scalar finite pulses. [Guide](docs/src/linear-networks.md). |
 | `certify_matched_delay_step` | One exact common delay and a matched resistive two-port. Jump-aware shift of a core certificate. |
 | `certify_delayed_feedback_step` | One exact **positive common output delay**, rational multiport nominal core and rational environment with verified stable factor witnesses. Finite-horizon echoes; no feedback contraction or all-time delayed-loop stability claim. |
 

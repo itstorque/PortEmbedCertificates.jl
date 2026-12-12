@@ -2,7 +2,9 @@
     ScalarWaveform(knots, left, right)
     ScalarWaveform(knots, values)
 
-Immutable evidence for a causal scalar voltage waveform. Knots are finite,
+Immutable evidence for a causal scalar source waveform. Units follow its
+embedding (volts in the terminal adapter; volts or amperes in a native network).
+Knots are finite,
 strictly increasing, exactly representable Float64 seconds, starting at zero.
 On `(knots[j], knots[j+1])` the mathematical source is the affine interpolant
 from `right[j]` to `left[j+1]`. At a knot its default value is `right[j]`;
@@ -78,7 +80,7 @@ separate balls. Open cells interpolate `right_centers[j]` to
 `valid_until` is the longest **closed, grid-aligned** trusted prefix; both
 sides of its endpoint must pass accuracy and output-domain guards.
 
-`source_energy` bounds the cumulative integral of source voltage squared,
+`source_energy` bounds the cumulative integral of the source coordinate squared,
 `source_peak` the cumulative absolute peak, and `source_slopes` the absolute
 cell slopes. `numerical_left/right` enclose discrepancy from validated nominal
 values, including simulator and right-limit reconstruction error.
@@ -109,7 +111,7 @@ struct CertifiedWaveformTrace
     beta::Float64
     beta_u::Float64
     loop_margin::Float64
-    scattering::ScatteringCertificate
+    scattering::AbstractScatteringCertificate
     embedding::Embedding
     center_provenance::String
     right_reconstructed::Vector{Bool}
@@ -294,7 +296,7 @@ Exact delays, multiple sources/outputs, arbitrary callables and all-time
 nonconstant-input bounds are unsupported here. Failed sufficient witnesses
 return an inconclusive trace; invalid inputs or changed identities throw.
 """
-function certify_waveform(e::Embedding,certificate::ScatteringCertificate,
+function certify_waveform(e::Embedding,certificate::AbstractScatteringCertificate,
         source::ScalarWaveform,times;left_centers=nothing,right_centers=nothing,
         tolerance=.02,output_limit=Inf,center_provenance="supplied nominal samples",
         right_reconstructed=nothing)
@@ -312,7 +314,7 @@ function certify_waveform(e::Embedding,certificate::ScatteringCertificate,
     flags = Vector{Bool}(reconstructed)
     _require_scattering_identity(certificate)
     _require_embedding_identity(e,certificate)
-    sc = certify_scattering(certificate.data,certificate.model,certificate.assumptions)
+    sc = _replay_scattering(certificate)
     sc.status === :bounded || return _waveform_failure(sc.status,sc.reason,
         source,t,l,r,tol,limit,sc,e,origin,flags)
     trace = try
@@ -326,7 +328,7 @@ function certify_waveform(e::Embedding,certificate::ScatteringCertificate,
     trace
 end
 
-function certify_waveform(e::Embedding,certificate::ScatteringCertificate,source,times;kwargs...)
+function certify_waveform(e::Embedding,certificate::AbstractScatteringCertificate,source,times;kwargs...)
     throw(ArgumentError("certification requires immutable ScalarWaveform source evidence, not a callable"))
 end
 
