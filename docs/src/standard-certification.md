@@ -326,6 +326,52 @@ For a physical wrapper, inspect `result.feature` for the detailed timing,
 existence/uniqueness, peak and overshoot fields; the wrapper retains the
 waveform's measured-block closure.
 
+## Reproducing certificate performance measurements
+
+`examples/benchmark_certification.jl` separates the retained native adapter,
+reconstruction proof, full mathematical replay and a batch of 17 point queries.
+It reports warmed median time, allocated bytes and GC time over three
+repetitions, excluding fitting, admission and initial compilation. The CSV also
+records a deterministic signature of the certificate, tube witnesses, error
+bounds, residual closure, adaptive attempts and query results. Compare signatures
+as well as timings when changing proof bookkeeping.
+
+Run from the package root with an environment containing the native closed-IR
+CircuitDynamics revision required by this workflow:
+
+```sh
+julia --project=/path/to/native-ir-environment -e \
+  'pushfirst!(LOAD_PATH, pwd()); include("examples/benchmark_certification.jl"); BLAS.set_num_threads(1); benchmark_certification("performance.csv")'
+```
+
+The default cases are the normalized quintic, phase-state and two-block
+feedback circuits. For the SI-scale quintic, call
+`benchmark_certification("performance-si.csv"; cases=("quintic_ringing",),
+time_scale=1e-9, impedance_scale=50.)` in the same environment. Use the same
+Julia version, dependencies, thread settings and otherwise idle machine for
+before/after comparisons.
+
+Run the serialization-equivalence, snapshot-reuse and prepared-defect
+regressions in that same environment:
+
+```sh
+julia --project=/path/to/native-ir-environment -e \
+  'pushfirst!(LOAD_PATH, pwd()); include("test/certificate_performance_tests.jl")'
+```
+
+Each reconstruction proof shares one immutable mathematical model between its
+nominal and physical fields. The original mutable native circuit is still
+checked at entry and before returning the certificate, and subsequent queries
+and replays retain their identity checks. Sharing this snapshot does not cache
+trust across public calls or replace mathematical replay.
+
+Identity serialization memoizes type names only within one digest operation;
+it still traverses every current value and preserves the existing byte encoding.
+On each exact proof subcell, reconstruction ranges and the checked defect are
+reused across continuation trials. Candidate-dependent Jacobians, convex-domain
+checks, facet checks and strict inclusion tests are still evaluated on every
+trial. Neither optimization relaxes the proof or its refusal conditions.
+
 ## Exact matched-drive reduction, not a general DDE solver
 
 [`matched_drive_reduction`](@ref) handles a restricted lossless line driven

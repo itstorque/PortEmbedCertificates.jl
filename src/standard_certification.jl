@@ -140,8 +140,9 @@ function _certify_ir_reconstruction(network,h,sources;
     limit=incident_wave_limit===nothing ? nothing :
         _delay_exact_float(incident_wave_limit,"incident wave limit";positive=true)
     nominal=native_ir_field(network,owned;physical=false,domain)
-    route=_ir_initialization_route(network,owned,nominal)
-    ahat,energy=_ir_nominal_incident_bound(network,h,owned,domain)
+    proof_model=nominal.network
+    route=_ir_initialization_route(proof_model,owned,nominal)
+    ahat,energy=_ir_nominal_incident_bound(proof_model,h,owned,domain)
     eta,gamma=scattering.eta,scattering.gamma21
     W=sup(interval(2.)*(interval(eta)*interval(ahat)+interval(gamma)*interval(energy)))
     isfinite(W) || throw(VerificationError("initial residual envelope overflowed"))
@@ -154,7 +155,7 @@ function _certify_ir_reconstruction(network,h,sources;
     status,reason,valid=:inconclusive,"physical residual closure was not attempted",0.
     count=Int(subdivisions)
     for iteration in 1:max_residual_iterations
-        field=native_ir_field(network,owned;
+        field=native_ir_field(proof_model,owned;
             disturbance=ntuple(_->interval(-W,W),network.residual_dimension),domain)
         while true
             tube=validate_reachable_trace(h,field;subdivisions=count,tube_options...)
@@ -219,7 +220,9 @@ function _certify_ir_reconstruction(network,h,sources;
     args=(status,reason,network,owned,h,tube,nominal,residual,Tuple(attempts),
         errors,tol,valid,options)
     provisional=CertifiedIRWaveform(args...,"")
-    CertifiedIRWaveform(args...,_tube_digest(_ir_waveform_payload(provisional)))
+    certificate=CertifiedIRWaveform(args...,_tube_digest(_ir_waveform_payload(provisional)))
+    _require_native_ir_network(network)
+    certificate
 end
 
 function _ir_infer_source(source,horizon)

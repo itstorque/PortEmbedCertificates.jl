@@ -342,39 +342,41 @@ struct CertifiedNonlinearNetworkTrace
 end
 
 function _nonlinear_trace_digest(trace::CertifiedNonlinearNetworkTrace)
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = _identity_io(buffer)
     _nonlinear_write(io,(trace.status,trace.reason,trace.network.snapshot,trace.sources,trace.times,
         trace.native_states,trace.native_outputs,trace.reconstruction_evidence_snapshot,
         trace.numerical.field,
         trace.closure===nothing ? nothing : trace.closure.snapshot,trace.evidence,
         trace.radii,trace.tolerances,trace.output_limits,trace.valid_until,trace.options))
-    bytes2hex(sha256(take!(io)))
+    bytes2hex(sha256(take!(buffer)))
 end
 
 function _nonlinear_reconstruction_digest(h,numerical)
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = _identity_io(buffer)
     _nonlinear_write(io,(h,numerical))
-    bytes2hex(sha256(take!(io)))
+    bytes2hex(sha256(take!(buffer)))
 end
 
 _nonlinear_write(io,value::Rational) = _descriptor_write(io,value)
 _nonlinear_write(io,value::Union{Number,AbstractString,Symbol,Nothing}) = _delay_write(io,value)
 function _nonlinear_write(io,value::AbstractArray)
-    _delay_write(io,("array",size(value),string(eltype(value))))
+    _delay_write(io,("array",size(value),_identity_type_name(io,eltype(value))))
     for x in value
         _nonlinear_write(io,x)
     end
 end
 function _nonlinear_write(io,value::AbstractDict)
-    _delay_write(io,("dictionary",string(typeof(value)),length(value)))
-    for key in _stable_dictionary_keys(value,_nonlinear_write)
-        _delay_write(io,string(typeof(key)))
+    _delay_write(io,("dictionary",_identity_type_name(io,typeof(value)),length(value)))
+    for key in _stable_dictionary_keys(io,value,_nonlinear_write)
+        _delay_write(io,_identity_type_name(io,typeof(key)))
         _nonlinear_write(io,key)
         _nonlinear_write(io,value[key])
     end
 end
 function _nonlinear_write(io,value)
-    _delay_write(io,string(typeof(value)))
+    _delay_write(io,_identity_type_name(io,typeof(value)))
     for name in fieldnames(typeof(value))
         _delay_write(io,name)
         _nonlinear_write(io,getfield(value,name))

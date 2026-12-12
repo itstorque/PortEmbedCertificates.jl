@@ -59,6 +59,23 @@ function _delay_provenance(value, name)
     return String(value)
 end
 
+# Memoize only type names for one digest; always traverse the current values.
+_identity_io(io::IO) = IOContext(io, :pec_type_names => IdDict{Any,String}())
+
+function _identity_type_name(io::IO, @nospecialize(T))
+    names = get(io, :pec_type_names, nothing)::Union{Nothing,IdDict{Any,String}}
+    names === nothing && return string(T)::String
+    return _identity_type_name(names, T)
+end
+
+function _identity_type_name(names::IdDict{Any,String}, @nospecialize(T))
+    name = get(names, T, nothing)
+    name === nothing || return name
+    name = string(T)::String
+    names[T] = name
+    return name
+end
+
 function _delay_write(io, value::AbstractString)
     write(io, UInt8(1), Int64(ncodeunits(value)), value)
 end
@@ -71,7 +88,7 @@ function _delay_write(io, value::Interval)
 end
 function _delay_write(io, value::Real)
     write(io, UInt8(5))
-    _delay_write(io, string(typeof(value)))
+    _delay_write(io, _identity_type_name(io, typeof(value)))
     write(io, value)
 end
 function _delay_write(io, value::Complex)
@@ -81,7 +98,7 @@ function _delay_write(io, value::Complex)
 end
 function _delay_write(io, value::AbstractArray)
     write(io, UInt8(7), Int64(ndims(value)))
-    _delay_write(io, string(eltype(value)))
+    _delay_write(io, _identity_type_name(io, eltype(value)))
     for dimension in size(value)
         write(io, Int64(dimension))
     end
@@ -89,25 +106,26 @@ function _delay_write(io, value::AbstractArray)
         _delay_write(io, entry)
     end
 end
-function _stable_dictionary_keys(value,writer)
+function _stable_dictionary_keys(io,value,writer)
     sort!(collect(keys(value));by=key->begin
         buffer=IOBuffer()
-        _delay_write(buffer,string(typeof(key)))
-        writer(buffer,key)
+        key_io=IOContext(buffer, :pec_type_names => get(io, :pec_type_names, nothing))
+        _delay_write(key_io,_identity_type_name(key_io,typeof(key)))
+        writer(key_io,key)
         bytes2hex(take!(buffer))
     end)
 end
 function _delay_write(io,value::AbstractDict)
-    _delay_write(io,("dictionary",string(typeof(value)),length(value)))
-    for key in _stable_dictionary_keys(value,_delay_write)
-        _delay_write(io,string(typeof(key)))
+    _delay_write(io,("dictionary",_identity_type_name(io,typeof(value)),length(value)))
+    for key in _stable_dictionary_keys(io,value,_delay_write)
+        _delay_write(io,_identity_type_name(io,typeof(key)))
         _delay_write(io,key)
         _delay_write(io,value[key])
     end
 end
 function _delay_write(io, value)
     write(io, UInt8(8))
-    _delay_write(io, string(typeof(value)))
+    _delay_write(io, _identity_type_name(io, typeof(value)))
     for name in fieldnames(typeof(value))
         _delay_write(io, name)
         _delay_write(io, getfield(value, name))
@@ -115,23 +133,25 @@ function _delay_write(io, value)
 end
 
 function _delay_data_digest(raw, core, delay, provenance)
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = _identity_io(buffer)
     _delay_write(io, "PortEmbedCertificates exact common delay data v1")
     for value in (raw, core, delay, provenance)
         _delay_write(io, value)
     end
-    return bytes2hex(sha256(take!(io)))
+    return bytes2hex(sha256(take!(buffer)))
 end
 
 function _delay_trace_digest(trace::ExactDelayTrace)
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = _identity_io(buffer)
     _delay_write(io, "PortEmbedCertificates matched exact common delay trace v1")
     for name in fieldnames(ExactDelayTrace)
         name === :snapshot && continue
         _delay_write(io, name)
         _delay_write(io, getfield(trace, name))
     end
-    return bytes2hex(sha256(take!(io)))
+    return bytes2hex(sha256(take!(buffer)))
 end
 
 function _deembed_exact_delay_core(data::ScatteringData, delay::Float64)

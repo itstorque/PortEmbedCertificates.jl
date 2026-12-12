@@ -134,7 +134,8 @@ end
 
 function _ir_digest(network)
     p = PortEmbedCertificates
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = p._identity_io(buffer)
     p._delay_write(io,"PortEmbedCertificates general native closed IR v1")
     for value in (_network_digest(network.linear),_network_native_digest(network.compiled),
             p.scattering_digest(network.scattering),network.state_map,network.channels,
@@ -157,7 +158,7 @@ function _ir_digest(network)
             block.instance.implementation,block.rows,block.cols,block.states))
     end
     for value in (c.assembly.pattern,c.assembly.dq0,c.assembly.df0,c.assembly.limiting,
-            c.assembly.index_check,string(c.assembly.scalar_type))
+            c.assembly.index_check,p._identity_type_name(io,c.assembly.scalar_type))
         p._delay_write(io,value)
     end
     for group in c.assembly.groups
@@ -168,7 +169,7 @@ function _ir_digest(network)
             p._delay_write(io,value)
         end
     end
-    bytes2hex(p.sha256(take!(io)))
+    bytes2hex(p.sha256(take!(buffer)))
 end
 
 function PortEmbedCertificates._require_native_ir_network(network::PortEmbedCertificates.CircuitIRNetwork)
@@ -204,9 +205,10 @@ end
 
 function PortEmbedCertificates._native_ir_proof_digest(payload)
     p = PortEmbedCertificates
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = p._identity_io(buffer)
     p._nonlinear_write(io,("immutable native IR mathematical model v1",payload))
-    bytes2hex(p.sha256(take!(io)))
+    bytes2hex(p.sha256(take!(buffer)))
 end
 
 function _ir_freeze_network(network::PortEmbedCertificates.CircuitIRNetwork)

@@ -62,9 +62,10 @@ struct ValidatedTubeTrace{F}
 end
 
 function _tube_digest(value)
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = _identity_io(buffer)
     _nonlinear_write(io, value)
-    return bytes2hex(sha256(take!(io)))
+    return bytes2hex(sha256(take!(buffer)))
 end
 
 function _tube_trace_payload(v)
@@ -128,9 +129,7 @@ function _tube_initial_box(h, initial_box)
     return Tuple(box)
 end
 
-function _tube_operator(h,field,domain,cell,a,b,candidate;physical_state=nothing)
-    H = _hermite_range(h,cell,a,b,false)
-    D = _hermite_range(h,cell,a,b,true)
+function _tube_operator(field,domain,a,b,candidate,H,D,R;physical_state=nothing)
     X = physical_state===nothing ? _tube_add(H,candidate) : physical_state
     # Mean-value linearization requires the full segment from H to H+E,
     # including H itself even when the error has only one sign.
@@ -138,9 +137,15 @@ function _tube_operator(h,field,domain,cell,a,b,candidate;physical_state=nothing
     _hermite_inside(operator_domain,domain) ||
         throw(VerificationError("full centered-error operator domain exceeds the declared field domain"))
     T = _hermite_time_interval(a,b)
-    R = _hermite_checked_residual(field,h,cell,a,b,H,D)
     J = _hermite_field_matrix(field,T,operator_domain)
     return H,D,_tube_finite(R,"centered residual"),J
+end
+
+function _tube_operator(h,field,domain,cell,a,b,candidate;physical_state=nothing)
+    H = _hermite_range(h,cell,a,b,false)
+    D = _hermite_range(h,cell,a,b,true)
+    R = _hermite_checked_residual(field,h,cell,a,b,H,D)
+    _tube_operator(field,domain,a,b,candidate,H,D,R;physical_state)
 end
 
 function _tube_nonnegative_box(X,facets)
@@ -328,7 +333,7 @@ function _tube_validate_history_cell(h,field,domain,cell,a,b,E0,options,
         _tube_finite(candidate,"history continuation candidate")
         X,facets,facet_values=_tube_zero_facets(field,domain,
             _hermite_time_interval(a,b),H,candidate,start_state,options.nonnegative===:auto)
-        H,D,R,J = _tube_operator(h,field,domain,cell,a,b,candidate;physical_state=X)
+        H,D,R,J = _tube_operator(field,domain,a,b,candidate,H,D,R;physical_state=X)
         if !isempty(facets)
             all(x->IntervalArithmetic.isguaranteed(x) &&
                 IntervalArithmetic.decoration(x)==IntervalArithmetic.com,R) &&
@@ -380,7 +385,7 @@ function _tube_validate_cell(h,field,domain,cell,a,b,E0,options,
         neighborhood = _tube_inflate(E0)
         if history===nothing || options.nonnegative===:off ||
                 _hermite_inside(_tube_hull(H,_tube_add(H,neighborhood)),domain)
-            _,_,_,J = _tube_operator(h,field,domain,cell,a,b,neighborhood)
+            _,_,_,J = _tube_operator(field,domain,a,b,neighborhood,H,D,R)
             zero = Tuple(_ivzero() for _ in E0)
             return TubeCellWitness(cell,(a,b),Tuple(H),Tuple(D),Tuple(R),Tuple(J),zero,
                 Tuple(E0),Tuple(neighborhood),zero,zero,Tuple(H),1,:equilibrium,
@@ -396,7 +401,7 @@ function _tube_validate_cell(h,field,domain,cell,a,b,E0,options,
     candidate = _tube_inflate(_tube_hull(E0,_tube_add(E0,_tube_scale(tau,R))))
     for attempt in 1:options.max_iterations
         _tube_finite(candidate,"Picard candidate")
-        H,D,R,J = _tube_operator(h,field,domain,cell,a,b,candidate)
+        H,D,R,J = _tube_operator(field,domain,a,b,candidate,H,D,R)
         direct = _tube_sub(_hermite_field_vector(field,_hermite_time_interval(a,b),
             _tube_add(H,candidate)),D)
         slope = _tube_intersect(_tube_add(J*candidate,R),direct)

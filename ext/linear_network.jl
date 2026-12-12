@@ -1,6 +1,7 @@
 function _network_native_digest(c)
     p = PortEmbedCertificates
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = p._identity_io(buffer)
     p._delay_write(io,"CircuitDynamics compiled linear network v1")
     for value in (c.E,c.K,c.unknown_names,c.nodes,c.branches,c.storage,c.storage_names)
         p._delay_write(io,value)
@@ -14,12 +15,13 @@ function _network_native_digest(c)
             element.value,element.control_positive,element.control_negative,
             element.control_source,element.coupled,element.delay))
     end
-    bytes2hex(p.sha256(take!(io)))
+    bytes2hex(p.sha256(take!(buffer)))
 end
 
 function _network_digest(network::PortEmbedCertificates.CircuitLinearNetwork)
     p = PortEmbedCertificates
-    io = IOBuffer()
+    buffer = IOBuffer()
+    io = p._identity_io(buffer)
     p._delay_write(io,"PortEmbedCertificates native linear network v1")
     for value in (_network_native_digest(network.compiled),
             _network_native_digest(network.environment),network.blocks,network.components,
@@ -28,7 +30,7 @@ function _network_digest(network::PortEmbedCertificates.CircuitLinearNetwork)
             network.source_names,network.zero_sources,network.provenance)
         p._delay_write(io,value)
     end
-    bytes2hex(p.sha256(take!(io)))
+    bytes2hex(p.sha256(take!(buffer)))
 end
 
 function _require_network_identity(network)
